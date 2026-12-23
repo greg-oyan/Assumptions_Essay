@@ -1,5 +1,7 @@
 # Assumptions_Essay
 
+Created by [Greg Oyan](https://greg-oyan.github.io/) · [Citation](CITATION.cff)
+
 A public writing workspace and standalone interactive essay called `What Do You See?`
 
 The core idea: we inherit pictures of the past, then mistake the picture for the evidence.
