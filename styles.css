@@ -287,8 +287,10 @@ button,
 
 .track {
   display: grid;
-  grid-template-columns: repeat(5, minmax(2.2rem, 1fr));
+  grid-template-columns: repeat(var(--section-count, 5), minmax(1.5rem, 1fr));
   gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.3rem;
 }
 
 .track-step {
@@ -972,6 +974,109 @@ button,
   margin: 0;
 }
 
+.teacher-page {
+  line-height: 1.55;
+}
+
+.teacher-header,
+.teacher-main {
+  width: min(100% - 2rem, 66rem);
+  margin-inline: auto;
+}
+
+.teacher-header {
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--line);
+  font: 700 0.95rem/1.5 system-ui, sans-serif;
+}
+
+.teacher-main {
+  padding-block: clamp(1.75rem, 5vw, 4rem);
+}
+
+.teacher-main h1 {
+  margin: 0;
+  font-size: clamp(2.6rem, 7vw, 5rem);
+  line-height: 1.05;
+}
+
+.teacher-main h2,
+.teacher-main h3 {
+  margin: 0 0 0.75rem;
+}
+
+.teacher-main > section {
+  margin-top: 2rem;
+}
+
+.teacher-main li + li {
+  margin-top: 0.35rem;
+}
+
+.teacher-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.teacher-topics section {
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-soft);
+}
+
+.teacher-skip {
+  position: absolute;
+  z-index: 20;
+  inset: 0.65rem auto auto 0.65rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--paper-soft);
+  transform: translateY(-200%);
+}
+
+.teacher-skip:focus {
+  transform: none;
+}
+
+.teacher-page :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+@media print {
+  .teacher-page,
+  .teacher-topics section {
+    background: white;
+    color: black;
+  }
+
+  .teacher-header,
+  .teacher-skip {
+    display: none;
+  }
+
+  .teacher-main {
+    width: 100%;
+    padding: 0;
+  }
+
+  .teacher-main h1 {
+    font-size: 28pt;
+  }
+
+  .teacher-topics {
+    display: block;
+  }
+
+  .teacher-topics section {
+    break-inside: avoid;
+    margin-block: 0.5rem;
+    padding: 0;
+    border: 0;
+  }
+}
+
 [data-own-answer] {
   scroll-margin-top: 8rem;
 }
@@ -1097,10 +1202,6 @@ button,
   .module-section h2,
   .final-section h2 {
     font-size: 2.55rem;
-  }
-
-  .track {
-    grid-template-columns: repeat(5, minmax(1.8rem, 1fr));
   }
 
   .hero-figure img,

@@ -468,7 +468,14 @@ const state = {
 let initialHashHandled = false;
 
 const app = document.querySelector("#app");
-const { questions, minThreshold, isAnswer } = window.AssumptionsFirstPictures || {};
+const builtInQuestions = window.AssumptionsFirstPictures?.questions || {};
+const { minThreshold } = window.AssumptionsFirstPictures || {};
+const activeModules = [...modules, ...(window.AssumptionsModuleKit?.getAssumptionModules({
+  includeProposed: window.ASSUMPTIONS_CONFIG?.includeProposedModules === true
+}) || [])];
+const questions = { ...builtInQuestions, ...Object.fromEntries(
+  activeModules.filter((module) => module.question).map(({ id, question }) => [id, question])
+) };
 const answersKey = "assumptions:first-pictures:v1";
 const answers = readAnswers();
 const totalsEndpoint = configuredTotalsEndpoint();
@@ -508,9 +515,9 @@ function renderTopbar() {
     <header class="topbar" aria-label="Essay progress">
       <a class="topbar-title" href="#cover" data-action="go-to" data-target="cover">What Do You See?</a>
       <div class="progress" aria-label="Progress through essay sections">
-        <div class="progress-label" data-progress-label>Section 1 of ${modules.length}: ${escapeHtml(modules[0].title)}</div>
-        <div class="track" aria-label="Jump to a section">
-          ${modules.map((module, index) => `
+        <div class="progress-label" data-progress-label>Section 1 of ${activeModules.length}: ${escapeHtml(activeModules[0].title)}</div>
+        <div class="track" style="--section-count: ${activeModules.length}" aria-label="Jump to a section">
+          ${activeModules.map((module, index) => `
             <button
               class="track-step ${index === 0 ? "is-active" : ""}"
               type="button"
@@ -830,10 +837,15 @@ function renderSources(module) {
 function readAnswers() {
   try {
     const saved = JSON.parse(localStorage.getItem(answersKey));
-    return Object.fromEntries(Object.entries(saved || {}).filter(([id, option]) => isAnswer(id, option)));
+    return Object.fromEntries(Object.entries(saved || {}).filter(([id, option]) => isActiveAnswer(id, option)));
   } catch {
     return {};
   }
+}
+
+function isActiveAnswer(id, option) {
+  return typeof option === "string" && Object.hasOwn(questions, id) &&
+    Object.hasOwn(questions[id].options, option);
 }
 
 function configuredTotalsEndpoint() {
@@ -869,7 +881,7 @@ function renderTotals(id, record) {
 async function loadTotals(moduleId, optionId) {
   if (!totalsEndpoint) return;
   const generation = totalsGeneration;
-  const ids = moduleId ? [moduleId] : Object.keys(answers);
+  const ids = (moduleId ? [moduleId] : Object.keys(answers)).filter((id) => Object.hasOwn(builtInQuestions, id));
   if (!ids.length) return;
   const target = (id) => app.querySelector(`[data-first-question="${id}"] [data-answer-totals]`);
   ids.forEach((id) => { target(id).textContent = "Loading anonymous totals…"; });
@@ -916,7 +928,7 @@ function renderFirstQuestion(id) {
         <fieldset>
           <legend>${escapeHtml(prompt)}</legend>
           <p class="first-pictures-note">Optional. Choose your first impression, or keep reading.</p>
-          ${totalsEndpoint ? '<p class="first-pictures-note">Anonymous totals are on. Saving sends only this choice to the configured totals server.</p>' : ""}
+          ${totalsEndpoint && Object.hasOwn(builtInQuestions, id) ? '<p class="first-pictures-note">Anonymous totals are on. Saving sends only this choice to the configured totals server.</p>' : ""}
           ${Object.entries(options).map(([optionId, label]) => `
             <label class="first-picture-option">
               <input type="radio" name="option" value="${escapeHtml(optionId)}" required>
@@ -937,10 +949,10 @@ function renderFirstPictures() {
     <section class="first-pictures-card" aria-labelledby="first-pictures-title">
       <h3 id="first-pictures-title">Your Five First Pictures</h3>
       <p class="first-pictures-note">${totalsEndpoint
-        ? "Your summary stays on this device unless you share or export it. Anonymous totals are on: new choices also go to the configured totals server. Clearing this device does not remove counted responses."
+        ? "Your summary stays on this device unless you share or export it. Anonymous totals are on: new choices for the original five modules also go to the configured totals server. Clearing this device does not remove counted responses."
         : "Your answers stay on this device unless you share or export them."}</p>
       <dl class="first-pictures-list">
-        ${modules.map(({ id, title }) => `
+        ${activeModules.map(({ id, title }) => `
           <div><dt>${escapeHtml(title)}</dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
         `).join("")}
       </dl>
@@ -966,7 +978,7 @@ function refreshAnswer(id, warning = "") {
 }
 
 function answerExport() {
-  return modules.map(({ id, title }) => ({
+  return activeModules.map(({ id, title }) => ({
     moduleId: id,
     title,
     question: questions[id].prompt,
@@ -980,7 +992,7 @@ function summaryStatus(message) {
 }
 
 async function copySummary() {
-  const summary = ["Your Five First Pictures", ...modules.map(({ id, title }) =>
+  const summary = ["Your Five First Pictures", ...activeModules.map(({ id, title }) =>
     `${title}: ${answerLabel(id)}`)].join("\n");
   try {
     await navigator.clipboard.writeText(summary);
@@ -992,9 +1004,9 @@ async function copySummary() {
 
 function clearAnswers() {
   totalsGeneration++;
-  for (const { id } of modules) delete answers[id];
+  for (const { id } of activeModules) delete answers[id];
   const saved = saveAnswers();
-  for (const { id } of modules) refreshAnswer(id);
+  for (const { id } of activeModules) refreshAnswer(id);
   app.querySelectorAll("[data-answer-totals]").forEach((target) => { target.textContent = ""; });
   summaryStatus(saved ? "Answers cleared on this device." : "Answers cleared in this tab. Saved answers could not be removed.");
 }
@@ -1011,6 +1023,7 @@ function renderModule(module, index) {
       <div class="module-inner">
         <p class="eyebrow">Section ${index + 1}</p>
         <h2 id="${escapeHtml(module.id)}-title">${escapeHtml(module.title)}</h2>
+        ${module.status === "proposed" ? '<p class="first-pictures-note">Status: proposed / pending Greg’s approval</p>' : ""}
         ${renderFirstQuestion(module.id)}
         ${renderImage(module.image)}
         ${renderTextSections(module)}
@@ -1024,7 +1037,7 @@ function renderModule(module, index) {
 
 function renderFinal() {
   return `
-    <section id="final" class="final-section" data-observed-section data-module-index="${modules.length}">
+    <section id="final" class="final-section" data-observed-section data-module-index="${activeModules.length}">
       <div class="final-inner reveal-on-scroll">
         <h2>${escapeHtml(finalPage.heading)}</h2>
         <div class="final-copy">
@@ -1088,6 +1101,8 @@ function renderFinal() {
         <div>
           <button class="share-button" type="button" data-action="export-progress">Export my progress (JSON)</button>
           <p data-export-error role="alert" hidden>Progress couldn’t be exported. Try again.</p>
+          <p><a href="teachers.html">Teacher’s Guide</a></p>
+          <p data-room-status role="status" hidden></p>
         </div>
       </div>
     </section>
@@ -1100,7 +1115,7 @@ function render() {
       ${renderCover()}
       ${renderTopbar()}
       <main>
-        ${modules.map(renderModule).join("")}
+        ${activeModules.map(renderModule).join("")}
         ${renderFinal()}
       </main>
     </div>
@@ -1112,10 +1127,28 @@ function render() {
   initializeImageFallbacks();
   initializeObservers();
   loadTotals();
+  showRoomStatus();
   if (!initialHashHandled) {
     initialHashHandled = true;
     requestAnimationFrame(scrollToInitialHash);
   }
+}
+
+async function showRoomStatus() {
+  const result = await window.AssumptionsRoomMode?.connectRoomMode({
+    config: window.ASSUMPTIONS_CONFIG?.roomMode,
+    search: location.search,
+    client: window.ASSUMPTIONS_CONFIG?.roomClient
+  });
+  const messages = {
+    invalid: "Enter a valid room code to join. You can still read the essay on your own.",
+    unavailable: "Room mode is unavailable. You can still read the essay on your own.",
+    joined: "Room joined."
+  };
+  if (!Object.hasOwn(messages, result)) return;
+  const status = app.querySelector("[data-room-status]");
+  status.hidden = false;
+  status.textContent = messages[result];
 }
 
 function getCaveModule() {
@@ -1326,14 +1359,14 @@ function scrollToInitialHash() {
 }
 
 function updateProgress(index) {
-  const normalizedIndex = Math.max(0, Math.min(modules.length, Number(index)));
+  const normalizedIndex = Math.max(0, Math.min(activeModules.length, Number(index)));
   state.activeModuleIndex = normalizedIndex;
   const label = app.querySelector("[data-progress-label]");
-  const activeModule = modules[normalizedIndex];
+  const activeModule = activeModules[normalizedIndex];
 
   if (label) {
     label.textContent = activeModule
-      ? `Section ${normalizedIndex + 1} of ${modules.length}: ${activeModule.title}`
+      ? `Section ${normalizedIndex + 1} of ${activeModules.length}: ${activeModule.title}`
       : "Closing";
   }
 
@@ -1436,7 +1469,7 @@ app.addEventListener("submit", (event) => {
   event.preventDefault();
   const id = form.closest("[data-first-question]").dataset.firstQuestion;
   const option = new FormData(form).get("option");
-  if (answers[id] || !isAnswer(id, option)) return;
+  if (answers[id] || !isActiveAnswer(id, option)) return;
   answers[id] = option;
   const saved = saveAnswers();
   refreshAnswer(id, saved ? "" : " (Saved in this tab only.)").focus({ preventScroll: true });
@@ -1474,9 +1507,9 @@ document.addEventListener("keydown", (event) => {
 
 window.addEventListener("hashchange", () => {
   const targetId = window.location.hash.replace("#", "");
-  const index = modules.findIndex((module) => module.id === targetId);
+  const index = activeModules.findIndex((module) => module.id === targetId);
   if (index >= 0) updateProgress(index);
-  if (targetId === "final") updateProgress(modules.length);
+  if (targetId === "final") updateProgress(activeModules.length);
 });
 
 window.addEventListener("online", updateOfflineStatus);

@@ -373,3 +373,94 @@ test("capture the first-picture question and end screen", async ({ page }) => {
     await page.reload();
   }
 });
+
+test("the essay renders registered modules and hides proposed ones by default", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  await page.route((url) => url.pathname === "/module-kit.js", async (route) => {
+    const script = await route.fetch();
+    await route.fulfill({
+      response: script,
+      body: (await script.text()) + `
+        for (const status of ["published", "proposed"]) {
+          window.AssumptionsModuleKit.registerAssumptionModule({
+            id: "sample-" + status, title: "Sample " + status,
+            picture: {
+              url: "assets/images/lascaux-painting.jpg", alt: "Cave painting",
+              title: "Lascaux photograph", credit: "Prof saxx", license: "CC BY-SA 3.0 Unported",
+              sourceUrl: "https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg"
+            },
+            question: { prompt: "Sample question", options: { color: "Color", shape: "Shape", size: "Size" } },
+            evidence: ["Sample evidence."], turn: "Sample turn.",
+            sources: [{
+              title: "Commons file record",
+              url: "https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg", note: "Sample image source."
+            }],
+            status
+          });
+        }
+      `
+    });
+  });
+  await page.goto("/#sample-published");
+  const published = page.getByRole("region", { name: "Sample published" });
+  await expect(published.getByText("Sample evidence.")).toBeVisible();
+  await expect(published.getByText("Sample turn.")).toBeVisible();
+  await expect(published.getByRole("img", { name: "Cave painting" })).toBeVisible();
+  await published.getByText("Sources and image notes").press("Enter");
+  await expect(published.getByRole("link", { name: "Commons file record" })).toBeVisible();
+  await expect(page.locator("#sample-proposed")).toHaveCount(0);
+  await page.getByRole("button", { name: "Go to Sample published" }).press("Enter");
+  await expect(page.locator("[data-progress-label]")).toHaveText("Section 6 of 6: Sample published");
+  await saveFirstPicture(page, "sample-published", "Color");
+  await page.reload();
+  await expect(published.getByRole("status")).toHaveText("Your answer: Color");
+  await page.addInitScript(() => { window.ASSUMPTIONS_CONFIG = { includeProposedModules: true }; });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Sample proposed" })).toContainText("Status: proposed");
+});
+
+test("room opt-in without a client does not make network calls", async ({ page }) => {
+  const requests = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr", "websocket"].includes(request.resourceType())) requests.push(request.url());
+  });
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/#final");
+  const status = page.locator("[data-room-status]");
+  await expect(status).toBeHidden();
+  await page.goto("/?room=demo#final");
+  await expect(status).toHaveText("Room mode is unavailable. You can still read the essay on your own.");
+  expect(requests).toEqual([]);
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`teacher guide accessibility and keyboard at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", (route) => route.abort());
+    await page.goto("/#final");
+    await page.getByRole("link", { name: "Teacher’s Guide" }).press("Enter");
+    await expect(page).toHaveURL(/\/teachers\.html$/);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1, name: "Teacher’s Guide" })).toBeVisible();
+    expect(await main.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))))
+      .toEqual(["index.html#caves", "index.html#west", "index.html#wwii-memory", "index.html#titanic", "index.html#renaissance"]);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+    await page.emulateMedia({ media: "print" });
+    await expect(main.getByRole("heading", { name: "Discussion questions" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Return to the essay" })).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    if (process.env.ESSAY_SCREENSHOT_DIR) {
+      await page.screenshot({ path: join(process.env.ESSAY_SCREENSHOT_DIR, `pr4-teachers-${width}.png`) });
+    }
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to teacher’s guide" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("link", { name: "Cave Paintings" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/index\.html#caves$/);
+  });
+}
