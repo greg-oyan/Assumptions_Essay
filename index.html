@@ -39,6 +39,8 @@
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800;900&display=optional"
+      media="print"
+      onload="this.media='all'"
     >
     <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://greg-oyan.github.io/Assumptions_Essay/">
@@ -46,8 +48,11 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"What Do You See?","description":"Greg Oyan’s interactive essay examines how memory, media and culture shape five pictures of history.","about":"https://github.com/greg-oyan/Assumptions_Essay","creator":{"@type":"Person","@id":"https://greg-oyan.github.io/#person","name":"Greg Oyan","url":"https://greg-oyan.github.io/"},"url":"https://greg-oyan.github.io/Assumptions_Essay/"}</script>
 </head>
   <body>
-    <div id="app" class="app" aria-live="polite"><p>Greg Oyan’s interactive essay examines how memory, media and culture shape five pictures of history.</p></div>
+    <div class="offline-status" role="status" id="offline-status"></div>
+    <div id="app" class="app"><p>Greg Oyan’s interactive essay examines how memory, media and culture shape five pictures of history.</p></div>
+    <p id="app-error" role="alert" hidden>The interactive essay could not load. Reload the page to try again.</p>
+    <noscript><p>JavaScript is needed to display the interactive essay.</p></noscript>
     <small style="display:block;font:12px/1.5 system-ui;margin:4px 0">Built by <a href="https://greg-oyan.github.io/" style="color:inherit">Greg Oyan</a></small>
-    <script src="app.js"></script>
+    <script src="app.js" onerror="document.getElementById('app-error').hidden = false"></script>
   </body>
 </html>

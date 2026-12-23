@@ -1,0 +1,191 @@
+const { test, expect } = require("@playwright/test");
+const { default: AxeBuilder } = require("@axe-core/playwright");
+const { readFile } = require("node:fs/promises");
+const { join } = require("node:path");
+
+test("the cover, five original sections and closing work by keyboard", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "What Do You See?", level: 1 })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const begin = page.getByRole("button", { name: "Begin" });
+  await expect(begin).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#caves$/);
+  await expect(page.getByRole("heading", { name: "Cave Paintings", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cave Paintings", exact: true })).toBeFocused();
+
+  const family = page.getByRole("button", { name: "Family home" });
+  await family.press("Enter");
+  await expect(family).toHaveAttribute("aria-pressed", "true");
+  await family.press("ArrowRight");
+  const sacred = page.getByRole("button", { name: "Sacred space" });
+  await expect(sacred).toBeFocused();
+  await expect(sacred).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-layer-caption]")).toContainText("reverence");
+
+  async function jump(title, id) {
+    await page.getByRole("button", { name: `Go to ${title}` }).press("Enter");
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+
+  await jump("Wild West", "west");
+  await page.getByRole("button", { name: "Reveal provenance for this image" }).press("Enter");
+  await expect(page.locator("[data-provenance-stage] li").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show next provenance image" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "The cinematic outlaw" })).toBeVisible();
+
+  await jump("WWII Contribution", "wwii-memory");
+  await page.getByRole("slider", { name: "Choose a year in the IFOP WWII memory polling series" }).press("ArrowRight");
+  await expect(page.locator("[data-wwii-year]")).toHaveText("1994");
+
+  await jump("Titanic", "titanic");
+  const story = page.getByRole("slider", { name: "Move through Titanic story eras" });
+  await story.press("End");
+  await expect(page.locator("[data-story-panel] .story-era")).toHaveText("2010s onward");
+
+  await jump("Renaissance", "renaissance");
+  const timeline = page.getByRole("button", { name: "The Dark Ages" });
+  await expect(timeline).toHaveAttribute("aria-expanded", "false");
+  await timeline.press("Space");
+  await expect(timeline).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("heading", { name: "University of Bologna" })).toBeVisible();
+
+  await page.goto("/#final");
+  await expect(page.getByRole("heading", { name: "What did you notice?" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Read the article" })).toHaveAttribute("href", /substack\.com/);
+  await expect(page.getByRole("link", { name: "Subscribe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy link to the article" })).toBeVisible();
+});
+
+for (const width of [1440, 390]) {
+  test(`essay accessibility at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", (route) => route.abort());
+    await page.goto("/");
+    await page.getByRole("button", { name: "Reveal provenance for this image" }).press("Enter");
+    await page.getByRole("button", { name: "The Dark Ages" }).press("Enter");
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    const failures = violations.filter(({ impact }) => impact === "serious" || impact === "critical");
+    expect(failures.map(({ id, nodes }) => ({
+      id,
+      nodes: nodes.map(({ target, failureSummary }) => [target, failureSummary])
+    }))).toEqual([]);
+  });
+}
+
+test("the main heading is readable within 2.5 seconds on a throttled phone", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2
+  });
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 150,
+      downloadThroughput: 1_600_000 / 8,
+      uploadThroughput: 750_000 / 8,
+      connectionType: "cellular4g"
+    });
+    await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "What Do You See?", level: 1 })).toBeInViewport();
+    await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length);
+    const readableMs = await page.evaluate(() => Math.max(
+      performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
+      performance.getEntriesByName("first-contentful-paint")[0].startTime
+    ));
+    console.log(`Mobile heading readable: ${readableMs.toFixed(1)} ms (4× CPU; 150 ms RTT, 1.6 Mbps down / 750 Kbps up)`);
+    expect(readableMs).toBeLessThan(2500);
+  } finally {
+    await context.close();
+  }
+});
+
+test("exports only this tab’s current progress, including default choices", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/#final");
+  const button = page.getByRole("button", { name: "Export my progress (JSON)" });
+  async function readExport() {
+    const [download] = await Promise.all([page.waitForEvent("download"), button.press("Enter")]);
+    expect(download.suggestedFilename()).toBe("essay-progress.json");
+    return JSON.parse(await readFile(await download.path(), "utf8"));
+  }
+  const initial = await readExport();
+  expect(initial).toMatchObject({ caveLayer: "hunters", revealedProvenance: {}, wwiiPosition: 0 });
+  await page.getByRole("button", { name: "Family home" }).press("Enter");
+  const updated = await readExport();
+  expect(updated).toMatchObject({ caveLayer: "family", revealedProvenance: {}, wwiiPosition: 0 });
+});
+
+test("an export failure is announced and can be retried", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/#final");
+  const button = page.getByRole("button", { name: "Export my progress (JSON)" });
+  await page.evaluate(() => {
+    window.originalCreateObjectURL = URL.createObjectURL;
+    URL.createObjectURL = () => { throw new Error("Test export failure"); };
+  });
+  await button.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Progress couldn’t be exported. Try again.");
+  await page.evaluate(() => {
+    URL.createObjectURL = window.originalCreateObjectURL;
+    delete window.originalCreateObjectURL;
+  });
+  const [download] = await Promise.all([page.waitForEvent("download"), button.press("Enter")]);
+  expect(download.suggestedFilename()).toBe("essay-progress.json");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("the offline notice follows connectivity and unavailable images use local placeholders", async ({ context, page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/#west");
+  const image = page.locator("#west .hero-figure img");
+  await expect(image).toHaveAttribute("src", "assets/placeholders/wild-west.svg");
+  await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+  const notice = page.getByRole("status").filter({ hasText: /You’re offline/ });
+  await expect(notice).toHaveCount(0);
+  await context.setOffline(true);
+  await expect(notice).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wild West", exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await expect(notice).toHaveCount(0);
+});
+
+test("a failed essay script leaves the description and a recovery message", async ({ page }) => {
+  await page.route("**/app.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText(/Reload the page to try again/);
+  await expect(page.getByText(/Greg Oyan’s interactive essay examines/)).toBeVisible();
+});
+
+test("capture baseline PR screenshots", async ({ page }) => {
+  const directory = process.env.ESSAY_SCREENSHOT_DIR;
+  test.skip(!directory, "Set ESSAY_SCREENSHOT_DIR to capture PR evidence");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height, label] of [[1440, 900, "desktop"], [390, 844, "mobile"]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole("heading", { name: "What Do You See?", level: 1 })).toBeInViewport();
+    await page.screenshot({ path: join(directory, `pr1-${label}-${width}.png`) });
+    await page.goto("/#final");
+    const exportButton = page.getByRole("button", { name: "Export my progress (JSON)" });
+    await exportButton.evaluate((element) => {
+      element.scrollIntoView({ block: "end" });
+      window.scrollBy(0, 48);
+    });
+    await expect(exportButton).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: join(directory, `pr1-closing-${width}.png`) });
+  }
+});

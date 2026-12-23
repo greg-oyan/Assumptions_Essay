@@ -5,12 +5,12 @@
   --paper-deep: #eee3d4;
   --ink: #201d18;
   --ink-soft: #403a33;
-  --muted: #71665b;
-  --quiet: #948879;
+  --muted: #6c6156;
+  --quiet: #746658;
   --line: rgba(32, 29, 24, 0.16);
   --line-strong: rgba(32, 29, 24, 0.36);
   --charcoal: #25211d;
-  --ochre: #a96831;
+  --ochre: #925720;
   --blue: #486d82;
   --moss: #60745b;
   --brick: #9b4f3e;
@@ -91,6 +91,24 @@ button,
   min-height: 100vh;
 }
 
+.offline-status:not(:empty) {
+  position: fixed;
+  z-index: 20;
+  inset: auto 1rem 1rem;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font: 0.85rem/1.4 system-ui, sans-serif;
+}
+
+.app:has(+ #app-error:not([hidden])) {
+  min-height: 0;
+}
+
 .cover {
   position: relative;
   min-height: 100vh;
@@ -102,7 +120,7 @@ button,
   background:
     radial-gradient(circle at 52% 35%, rgba(255, 246, 229, 0.18), transparent 22rem),
     linear-gradient(180deg, rgba(7, 6, 5, 0.32) 0%, rgba(7, 6, 5, 0.58) 48%, rgba(7, 6, 5, 0.86) 100%),
-    url("https://upload.wikimedia.org/wikipedia/commons/1/1e/Lascaux_painting.jpg") center / cover;
+    url("assets/social/cave-painting-og.jpg") center / cover;
   background-color: #15110d;
 }
 
@@ -182,7 +200,7 @@ button,
   min-height: 2.45rem;
   padding: 0.58rem 1.05rem;
   border-color: rgba(255, 248, 236, 0.72);
-  background: rgba(7, 6, 5, 0.12);
+  background: rgba(7, 6, 5, 0.65);
   color: #fff8ec;
   font-size: 0.9rem;
   backdrop-filter: blur(10px);
@@ -190,7 +208,7 @@ button,
 
 .cover .button:hover {
   border-color: #fff8ec;
-  background: rgba(255, 248, 236, 0.13);
+  background: rgba(7, 6, 5, 0.8);
 }
 
 .scroll-cue {
@@ -261,25 +279,33 @@ button,
 }
 
 .track-step {
-  height: 0.34rem;
+  height: 1.5rem;
   padding: 0;
   border: 0;
   border-radius: 4px;
-  background: rgba(32, 29, 24, 0.18);
+  background: transparent;
   cursor: pointer;
 }
 
-.track-step.is-active {
+.track-step::before {
+  content: "";
+  display: block;
+  height: 0.34rem;
+  border-radius: 4px;
+  background: rgba(32, 29, 24, 0.55);
+}
+
+.track-step.is-active::before {
   background: var(--charcoal);
 }
 
-.track-step.is-past {
+.track-step.is-past::before {
   background: var(--ochre);
 }
 
 .module-section,
 .final-section {
-  scroll-margin-top: 5.25rem;
+  scroll-margin-top: 7.5rem;
 }
 
 .module-section {
@@ -638,7 +664,7 @@ button,
   inset: 0;
   width: 0;
   background:
-    linear-gradient(90deg, rgba(169, 104, 49, 0.98), rgba(72, 109, 130, 0.92), rgba(96, 116, 91, 0.92));
+    linear-gradient(90deg, #925720, #486d82, #4d6247);
   transition: width 520ms ease;
 }
 
@@ -895,9 +921,14 @@ button,
 .final-action:focus-visible,
 .share-button:focus-visible,
 .timeline-slider:focus-visible,
+.story-slider:focus-visible,
 .sources summary:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 4px;
+}
+
+.cover .button:focus-visible {
+  outline-color: #fff8ec;
 }
 
 @media (min-width: 900px) {
@@ -1032,9 +1063,8 @@ button,
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none !important;
+    animation: none !important;
   }
 }
 

@@ -5,7 +5,7 @@ const modules = [
     id: "caves",
     title: "Cave Paintings",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/1e/Lascaux_painting.jpg",
+      url: "assets/social/cave-painting-og.jpg",
       fallback: "assets/placeholders/cave-paintings.svg",
       alt: "Large animal figures painted on the wall at Lascaux.",
       title: "Lascaux cave painting",
@@ -558,7 +558,7 @@ function renderLayerInteraction(module) {
         <h3 id="${escapeHtml(module.id)}-interaction-title">One image, three frames</h3>
         <p>${escapeHtml(module.interaction.intro)}</p>
       </div>
-      <div class="layer-controls" role="toolbar" aria-label="Interpretive layers">
+      <div class="layer-controls" role="group" aria-label="Interpretive layers">
         ${layers.map((layer) => `
           <button
             class="layer-button ${layer.id === state.caveLayer ? "is-active" : ""}"
@@ -585,10 +585,11 @@ function renderLayerInteraction(module) {
               class="cave-overlay ${layer.id === state.caveLayer ? "is-active" : ""}"
               src="${escapeHtml(layer.overlayImage)}"
               alt="${escapeHtml(layer.overlayAlt)}"
+              aria-hidden="${layer.id !== state.caveLayer}"
             >
           `).join("")}
         </div>
-        <figcaption data-layer-caption></figcaption>
+        <figcaption data-layer-caption aria-live="polite"></figcaption>
       </figure>
     </section>
   `;
@@ -614,7 +615,7 @@ function renderProvenanceStage(module) {
           loading="lazy"
         >
       </button>
-      <div class="provenance-copy">
+      <div class="provenance-copy" data-provenance-copy>
         <h4>${escapeHtml(item.label)}</h4>
         ${isRevealed ? `
           <ul>
@@ -638,6 +639,7 @@ function renderProvenanceInteraction(module) {
         <p>${escapeHtml(module.interaction.intro)}</p>
       </div>
       ${renderProvenanceStage(module)}
+      <p class="sr-only" role="status" data-provenance-status></p>
     </section>
   `;
 }
@@ -699,7 +701,7 @@ function renderStoryPanel(module) {
   const story = getStoryShiftPoint(module);
 
   return `
-    <article class="story-panel story-panel--${escapeHtml(story.style)}" data-story-panel aria-live="polite">
+    <article class="story-panel story-panel--${escapeHtml(story.style)}" data-story-panel>
       <div class="story-panel-meta">
         <p class="story-era">${escapeHtml(story.era)}</p>
         <p class="story-artifact">${escapeHtml(story.artifact)}</p>
@@ -734,6 +736,7 @@ function renderStoryShiftInteraction(module) {
           style="--story-progress: ${story.progress}%"
           data-action="titanic-story-slider"
           aria-label="Move through Titanic story eras"
+          aria-valuetext="${escapeHtml(story.era)}"
         >
         <div class="story-ticks" aria-hidden="true">
           ${eras.map((era, index) => `
@@ -748,7 +751,7 @@ function renderStoryShiftInteraction(module) {
             ${module.interaction.fixedItems.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
           </ul>
         </article>
-        <div class="story-changing-panel">
+        <div class="story-changing-panel" aria-live="polite">
           <p class="story-panel-label">The frame</p>
           ${renderStoryPanel(module)}
         </div>
@@ -770,11 +773,12 @@ function renderHiddenTimelineInteraction(module) {
         type="button"
         data-action="toggle-hidden-timeline"
         data-hidden-timeline-bar
+        aria-controls="hidden-timeline-events"
         aria-expanded="${state.hiddenTimelineOpen ? "true" : "false"}"
       >
         <span>${escapeHtml(module.interaction.label)}</span>
       </button>
-      <div class="hidden-events ${state.hiddenTimelineOpen ? "is-open" : ""}" data-hidden-events>
+      <div id="hidden-timeline-events" class="hidden-events ${state.hiddenTimelineOpen ? "is-open" : ""}" data-hidden-events aria-hidden="${!state.hiddenTimelineOpen}">
         ${module.interaction.events.map((event) => `
           <article>
             <span>${escapeHtml(event.year)}</span>
@@ -875,7 +879,7 @@ function renderFinal() {
               href="${escapeHtml(shareLinks.linkedIn)}"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Share on LinkedIn"
+              aria-label="in — Share on LinkedIn"
             >in</a>
             <a
               class="share-button"
@@ -893,9 +897,13 @@ function renderFinal() {
               class="share-button copy"
               type="button"
               data-action="copy-article-link"
-              aria-label="Copy article link"
+              aria-label="Copy link to the article"
             >Copy link</button>
           </div>
+        </div>
+        <div>
+          <button class="share-button" type="button" data-action="export-progress">Export my progress (JSON)</button>
+          <p data-export-error role="alert" hidden>Progress couldn’t be exported. Try again.</p>
         </div>
       </div>
     </section>
@@ -959,7 +967,9 @@ function updateCaveLayer(layerId) {
   });
 
   overlays.forEach((overlay) => {
-    overlay.classList.toggle("is-active", overlay.dataset.layer === layerId);
+    const isActive = overlay.dataset.layer === layerId;
+    overlay.classList.toggle("is-active", isActive);
+    overlay.setAttribute("aria-hidden", String(!isActive));
   });
 
   if (caption) {
@@ -981,8 +991,13 @@ function advanceProvenance() {
   }
 
   if (stage) {
+    const hadFocus = stage.contains(document.activeElement);
     stage.outerHTML = renderProvenanceStage(west);
     initializeImageFallbacks();
+    if (hadFocus) app.querySelector('[data-action="advance-provenance"]').focus({ preventScroll: true });
+    const status = app.querySelector("[data-provenance-status]");
+    const copy = app.querySelector("[data-provenance-copy]");
+    status.textContent = copy.querySelector("ul")?.innerText || copy.querySelector("h4").textContent;
     window.scrollTo(scrollLeft, scrollTop);
   }
 }
@@ -1009,6 +1024,7 @@ function updateWwiiTimeline(position) {
 
   if (slider) {
     slider.value = state.wwiiPosition;
+    slider.setAttribute("aria-valuetext", String(values.year));
     slider.style.setProperty("--slider-progress", `${values.progress}%`);
   }
   if (year) year.textContent = values.year;
@@ -1028,6 +1044,7 @@ function setTitanicStory(index) {
 
   if (slider) {
     slider.value = state.titanicStoryIndex;
+    slider.setAttribute("aria-valuetext", story.era);
     slider.style.setProperty("--story-progress", `${story.progress}%`);
   }
 
@@ -1052,6 +1069,7 @@ function setHiddenTimeline(open) {
   }
   if (events) {
     events.classList.toggle("is-open", open);
+    events.setAttribute("aria-hidden", String(!open));
   }
 }
 
@@ -1059,12 +1077,39 @@ async function copyArticleLink(button) {
   try {
     await navigator.clipboard.writeText(articleUrl);
     button.textContent = "Copied";
+    button.setAttribute("aria-label", "Copied — copy link to the article");
     window.setTimeout(() => {
       button.textContent = "Copy link";
+      button.setAttribute("aria-label", "Copy link to the article");
     }, 1500);
   } catch {
     window.prompt("Copy this link:", articleUrl);
   }
+}
+
+function exportProgress() {
+  const error = app.querySelector("[data-export-error]");
+  error.hidden = true;
+  try {
+    const file = new Blob([JSON.stringify(state, null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "essay-progress.json";
+    try {
+      link.click();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch {
+    error.hidden = false;
+  }
+}
+
+function updateOfflineStatus() {
+  document.getElementById("offline-status").textContent = navigator.onLine
+    ? ""
+    : "You’re offline. Some images and external links may be unavailable.";
 }
 
 function goTo(targetId) {
@@ -1072,6 +1117,12 @@ function goTo(targetId) {
   if (!target) return;
 
   history.pushState(null, "", `#${targetId}`);
+  const heading = target.querySelector("h1, h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  if (target.hasAttribute("data-module-index")) updateProgress(target.dataset.moduleIndex);
   target.scrollIntoView({
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     block: "start"
@@ -1101,16 +1152,19 @@ function updateProgress(index) {
     const stepIndex = Number(step.dataset.progressIndex);
     step.classList.toggle("is-active", stepIndex === normalizedIndex);
     step.classList.toggle("is-past", stepIndex < normalizedIndex);
+    if (stepIndex === normalizedIndex) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
   });
 }
 
 function initializeImageFallbacks() {
-  app.querySelectorAll("img[data-fallback]").forEach((image) => {
-    image.addEventListener("error", () => {
-      if (image.dataset.failedFallback === "true") return;
-      image.dataset.failedFallback = "true";
+  app.querySelectorAll("img[data-fallback]:not([data-fallback-ready])").forEach((image) => {
+    image.dataset.fallbackReady = "";
+    const useFallback = () => {
       image.src = image.dataset.fallback || fallbackImage;
-    });
+    };
+    if (image.complete && image.naturalWidth === 0) useFallback();
+    else image.addEventListener("error", useFallback, { once: true });
   });
 }
 
@@ -1174,6 +1228,7 @@ app.addEventListener("click", (event) => {
   if (action === "copy-article-link") {
     copyArticleLink(actionTarget);
   }
+  if (action === "export-progress") exportProgress();
 });
 
 app.addEventListener("input", (event) => {
@@ -1212,4 +1267,11 @@ window.addEventListener("hashchange", () => {
   if (targetId === "final") updateProgress(modules.length);
 });
 
-render();
+window.addEventListener("online", updateOfflineStatus);
+window.addEventListener("offline", updateOfflineStatus);
+updateOfflineStatus();
+try {
+  render();
+} catch {
+  document.getElementById("app-error").hidden = false;
+}

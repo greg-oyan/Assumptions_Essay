@@ -4,7 +4,7 @@ This file documents image and local asset metadata for the public essay. Image m
 
 | Asset / module | File or URL used | Source URL | Credit | License / status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Cave Paintings hero image | `https://upload.wikimedia.org/wikipedia/commons/1/1e/Lascaux_painting.jpg` | `https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg` | Wikimedia Commons | Public domain | Used for the Cave Paintings hero image. |
+| Cover and Cave Paintings hero image | `assets/social/cave-painting-og.jpg` | `https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg` | Wikimedia Commons | Public domain | Existing local copy used for the cover and Cave Paintings module so the first image does not depend on a remote request. |
 | Social share thumbnail | `assets/social/cave-painting-og.jpg` | `https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg` | Wikimedia Commons | Public domain | Local copy of the Lascaux image used for Open Graph and Twitter previews. |
 | Cave Paintings hunters overlay | `assets/cave-overlays/hunters.png` | Source needed | Project asset | Project asset — verify before publication | Local transparent overlay image. |
 | Cave Paintings family overlay | `assets/cave-overlays/family.png` | Source needed | Project asset | Project asset — verify before publication | Local transparent overlay image. |

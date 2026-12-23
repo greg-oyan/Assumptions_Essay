@@ -11,3 +11,9 @@ Thumbs.db
 
 # Local exports
 exports/
+
+# Node and Playwright
+node_modules/
+test-results/
+playwright-report/
+dist/
