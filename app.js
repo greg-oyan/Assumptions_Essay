@@ -5,7 +5,7 @@ const modules = [
     id: "caves",
     title: "Cave Paintings",
     image: {
-      url: "assets/social/cave-painting-og.jpg",
+      url: "assets/images/lascaux-painting.jpg",
       fallback: "assets/placeholders/cave-paintings.svg",
       alt: "Large animal figures painted on the wall at Lascaux.",
       title: "Lascaux cave painting",
@@ -74,7 +74,7 @@ const modules = [
     id: "west",
     title: "Wild West",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/5/5d/Deadwood_1876a.jpg",
+      url: "assets/images/deadwood-1876.jpg",
       fallback: "assets/placeholders/wild-west.svg",
       alt: "Deadwood, Dakota Territory, photographed from a hillside in 1876.",
       title: "Deadwood, Dakota Territory, 1876",
@@ -101,7 +101,7 @@ const modules = [
         {
           id: "buffalo-bill",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/3/3c/Buffalo_Bill%27s_wild_west_and_congress_of_rough_riders_of_the_world_LCCN94513621.jpg",
+            url: "assets/images/buffalo-bill-wild-west.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "A color lithograph poster for Buffalo Bill's Wild West and Congress of Rough Riders of the World.",
             title: "Buffalo Bill's Wild West poster",
@@ -119,7 +119,7 @@ const modules = [
         {
           id: "great-train",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/9/9b/The_Great_Train_Robbery_0017.jpg",
+            url: "assets/images/the-great-train-robbery.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "Screenshot from the 1903 film The Great Train Robbery.",
             title: "The Great Train Robbery",
@@ -137,7 +137,7 @@ const modules = [
         {
           id: "deadwood",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/5/5d/Deadwood_1876a.jpg",
+            url: "assets/images/deadwood-1876.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "Deadwood, Dakota Territory, photographed from a hillside in 1876.",
             title: "Deadwood in 1876",
@@ -246,7 +246,7 @@ const modules = [
     id: "titanic",
     title: "Titanic",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/f/fd/RMS_Titanic_3.jpg",
+      url: "assets/images/rms-titanic.jpg",
       fallback: "assets/placeholders/titanic.svg",
       alt: "RMS Titanic at sea.",
       title: "RMS Titanic",
@@ -346,7 +346,7 @@ const modules = [
     id: "renaissance",
     title: "Renaissance",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/f/fc/Laurentius_de_Voltolina_001.jpg",
+      url: "assets/images/medieval-lecture.jpg",
       fallback: "assets/placeholders/renaissance.svg",
       alt: "Medieval university lecture scene by Laurentius de Voltolina.",
       title: "Liber ethicorum des Henricus de Alemannia",
@@ -489,6 +489,11 @@ function renderCover() {
         <span>scroll</span>
         <span class="scroll-chevron"></span>
       </div>
+      <p class="cover-credit">
+        <a href="${escapeHtml(modules[0].image.sourceUrl)}">Lascaux photograph</a> by
+        <a href="https://commons.wikimedia.org/wiki/User:Prof_saxx">Prof saxx</a> ·
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+      </p>
     </section>
   `;
 }

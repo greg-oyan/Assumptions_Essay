@@ -1,7 +1,8 @@
 const { test, expect } = require("@playwright/test");
 const { default: AxeBuilder } = require("@axe-core/playwright");
-const { readFile } = require("node:fs/promises");
-const { join } = require("node:path");
+const { readFile, readdir, stat } = require("node:fs/promises");
+const { basename, join } = require("node:path");
+const imageManifest = require("../licenses/manifest.json");
 
 test("the cover, five original sections and closing work by keyboard", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -149,6 +150,7 @@ test("an export failure is announced and can be retried", async ({ page }) => {
 
 test("the offline notice follows connectivity and unavailable images use local placeholders", async ({ context, page }) => {
   await page.route("https://**/*", (route) => route.abort());
+  await page.route("**/assets/images/deadwood-1876.jpg", (route) => route.abort());
   await page.goto("/#west");
   const image = page.locator("#west .hero-figure img");
   await expect(image).toHaveAttribute("src", "assets/placeholders/wild-west.svg");
@@ -167,6 +169,70 @@ test("a failed essay script leaves the description and a recovery message", asyn
   await page.goto("/");
   await expect(page.getByRole("alert")).toHaveText(/Reload the page to try again/);
   await expect(page.getByText(/Greg Oyan’s interactive essay examines/)).toBeVisible();
+});
+
+test("hosted Wikimedia files are credited, present on disk, and decoded by the essay", async ({ page }) => {
+  const files = await readdir(join(__dirname, "../assets/images"));
+  expect(files.length).toBeGreaterThan(0);
+  expect(imageManifest.filter(({ path }) => path.startsWith("assets/images/"))
+    .map(({ filename }) => filename).sort()).toEqual(files.sort());
+  await page.route("https://**/*", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator("#cover")).toHaveCSS("background-image", /assets\/images\/lascaux-painting\.jpg/);
+
+  const usedPaths = new Set(await page.locator("img[data-fallback]").evaluateAll((images) =>
+    images.map((image) => image.getAttribute("src"))));
+  usedPaths.add(await page.locator('meta[property="og:image"]').evaluate((meta) =>
+    new URL(meta.content).pathname.split("/").slice(-3).join("/")));
+  const provenance = page.locator("[data-provenance-stage] img");
+  const advance = page.locator("[data-provenance-stage] button");
+  for (let i = 0; i < 2; i++) {
+    await advance.press("Enter");
+    await advance.press("Enter");
+    usedPaths.add(await provenance.getAttribute("src"));
+  }
+
+  expect(new Set(imageManifest.map(({ path }) => path)))
+    .toEqual(new Set([...usedPaths].filter((path) => path.startsWith("assets/images/") ||
+      path.startsWith("assets/social/"))));
+  for (const asset of imageManifest) {
+    await test.step(asset.filename, async () => {
+      expect(asset.filename).toBe(basename(asset.path));
+      expect(asset.sourceUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(asset.license).toMatch(/\S/);
+      expect(asset.credit).toMatch(/\S/);
+      expect((await stat(join(__dirname, "..", asset.path))).isFile()).toBe(true);
+      const naturalWidth = await page.evaluate(async (path) => {
+        const image = new Image();
+        image.src = path;
+        await image.decode();
+        return image.naturalWidth;
+      }, asset.path);
+      expect(naturalWidth).toBeGreaterThan(0);
+    });
+  }
+});
+
+test("capture localized image PR screenshots", async ({ page }) => {
+  const directory = process.env.ESSAY_SCREENSHOT_DIR;
+  test.skip(!directory, "Set ESSAY_SCREENSHOT_DIR to capture PR evidence");
+  await page.route("https://**/*", (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height, label] of [[1440, 900, "desktop"], [390, 844, "mobile"]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Prof saxx" })).toBeInViewport();
+    await page.screenshot({ path: join(directory, `pr2-cover-${width}.png`) });
+    await page.goto("/#west");
+    const hero = page.locator("#west .hero-figure img");
+    await expect(hero).toHaveAttribute("src", "assets/images/deadwood-1876.jpg");
+    await expect.poll(() => hero.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.locator("#west .module-inner").evaluate((section) => {
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - 120);
+    });
+    await expect(hero).toBeInViewport();
+    await page.screenshot({ path: join(directory, `pr2-${label}-${width}.png`) });
+  }
 });
 
 test("capture baseline PR screenshots", async ({ page }) => {
