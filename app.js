@@ -468,6 +468,11 @@ const state = {
 let initialHashHandled = false;
 
 const app = document.querySelector("#app");
+const { questions, minThreshold, isAnswer } = window.AssumptionsFirstPictures || {};
+const answersKey = "assumptions:first-pictures:v1";
+const answers = readAnswers();
+const totalsEndpoint = configuredTotalsEndpoint();
+let totalsGeneration = 0;
 
 function escapeHtml(value) {
   return String(value)
@@ -822,6 +827,178 @@ function renderSources(module) {
   `;
 }
 
+function readAnswers() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(answersKey));
+    return Object.fromEntries(Object.entries(saved || {}).filter(([id, option]) => isAnswer(id, option)));
+  } catch {
+    return {};
+  }
+}
+
+function configuredTotalsEndpoint() {
+  const value = new URLSearchParams(location.search).get("totalsEndpoint") ||
+    window.ASSUMPTIONS_CONFIG?.totalsEndpoint;
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value, location.href);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderTotals(id, record) {
+  const target = app.querySelector(`[data-first-question="${id}"] [data-answer-totals]`);
+  const options = Object.entries(questions[id].options);
+  const counts = options.map(([option]) => record?.counts?.[option]);
+  if (record?.available !== true || !Number.isSafeInteger(record.totalCount) ||
+      record.totalCount < minThreshold || !counts.every((count) => Number.isSafeInteger(count) && count >= 0) ||
+      counts.reduce((sum, count) => sum + count, 0) !== record.totalCount) {
+    target.textContent = "Anonymous totals appear after at least 50 responses.";
+    return;
+  }
+  target.innerHTML = `
+    <p><strong>Anonymous totals · ${record.totalCount} responses</strong></p>
+    <ul>${options.map(([, label], index) => `<li>${escapeHtml(label)}: ${counts[index]}</li>`).join("")}</ul>
+    <p>Readers are not a random sample.</p>
+  `;
+}
+
+async function loadTotals(moduleId, optionId) {
+  if (!totalsEndpoint) return;
+  const generation = totalsGeneration;
+  const ids = moduleId ? [moduleId] : Object.keys(answers);
+  if (!ids.length) return;
+  const target = (id) => app.querySelector(`[data-first-question="${id}"] [data-answer-totals]`);
+  ids.forEach((id) => { target(id).textContent = "Loading anonymous totals…"; });
+  const requestOptions = {
+    credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(6000)
+  };
+  try {
+    const response = await fetch(totalsEndpoint, moduleId ? {
+      ...requestOptions,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moduleId, optionId })
+    } : requestOptions);
+    if (!response.ok) throw new Error("Totals unavailable");
+    const data = await response.json();
+    if (!data?.modules || data.minThreshold !== minThreshold) throw new Error("Invalid totals");
+    if (generation === totalsGeneration) ids.forEach((id) => renderTotals(id, data.modules[id]));
+  } catch {
+    if (generation === totalsGeneration) ids.forEach((id) => {
+      target(id).textContent = "Anonymous totals are unavailable. Your answer is still here.";
+    });
+  }
+}
+
+function saveAnswers() {
+  try {
+    if (Object.keys(answers).length) localStorage.setItem(answersKey, JSON.stringify(answers));
+    else localStorage.removeItem(answersKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function answerLabel(id) {
+  return questions[id].options[answers[id]] || "Not answered";
+}
+
+function renderFirstQuestion(id) {
+  const { prompt, options } = questions[id];
+  return `
+    <section class="first-pictures-card" data-first-question="${escapeHtml(id)}" aria-label="First picture question">
+      <form data-answer-form ${answers[id] ? "hidden" : ""}>
+        <fieldset>
+          <legend>${escapeHtml(prompt)}</legend>
+          <p class="first-pictures-note">Optional. Choose your first impression, or keep reading.</p>
+          ${totalsEndpoint ? '<p class="first-pictures-note">Anonymous totals are on. Saving sends only this choice to the configured totals server.</p>' : ""}
+          ${Object.entries(options).map(([optionId, label]) => `
+            <label class="first-picture-option">
+              <input type="radio" name="option" value="${escapeHtml(optionId)}" required>
+              <span>${escapeHtml(label)}</span>
+            </label>
+          `).join("")}
+          <button type="submit" class="share-button">Save my answer</button>
+        </fieldset>
+      </form>
+      <p data-own-answer role="status" tabindex="-1">${answers[id] ? `Your answer: ${escapeHtml(answerLabel(id))}` : ""}</p>
+      <div data-answer-totals aria-live="polite"></div>
+    </section>
+  `;
+}
+
+function renderFirstPictures() {
+  return `
+    <section class="first-pictures-card" aria-labelledby="first-pictures-title">
+      <h3 id="first-pictures-title">Your Five First Pictures</h3>
+      <p class="first-pictures-note">${totalsEndpoint
+        ? "Your summary stays on this device unless you share or export it. Anonymous totals are on: new choices also go to the configured totals server. Clearing this device does not remove counted responses."
+        : "Your answers stay on this device unless you share or export them."}</p>
+      <dl class="first-pictures-list">
+        ${modules.map(({ id, title }) => `
+          <div><dt>${escapeHtml(title)}</dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
+        `).join("")}
+      </dl>
+      <div class="share-row">
+        <button class="share-button" type="button" data-action="copy-summary">Copy summary</button>
+        <button class="share-button" type="button" data-action="export-answers">Export my answers (JSON)</button>
+        <button class="share-button" type="button" data-action="clear-answers">Clear my answers</button>
+      </div>
+      <p data-summary-status role="status"></p>
+    </section>
+  `;
+}
+
+function refreshAnswer(id, warning = "") {
+  const section = app.querySelector(`[data-first-question="${id}"]`);
+  const form = section.querySelector("form");
+  form.hidden = Boolean(answers[id]);
+  if (!answers[id]) form.reset();
+  const ownAnswer = section.querySelector("[data-own-answer]");
+  ownAnswer.textContent = answers[id] ? `Your answer: ${answerLabel(id)}${warning}` : "";
+  app.querySelector(`[data-summary-answer="${id}"]`).textContent = answerLabel(id);
+  return ownAnswer;
+}
+
+function answerExport() {
+  return modules.map(({ id, title }) => ({
+    moduleId: id,
+    title,
+    question: questions[id].prompt,
+    optionId: answers[id] || null,
+    answer: answers[id] ? answerLabel(id) : null
+  }));
+}
+
+function summaryStatus(message) {
+  app.querySelector("[data-summary-status]").textContent = message;
+}
+
+async function copySummary() {
+  const summary = ["Your Five First Pictures", ...modules.map(({ id, title }) =>
+    `${title}: ${answerLabel(id)}`)].join("\n");
+  try {
+    await navigator.clipboard.writeText(summary);
+    summaryStatus("Summary copied.");
+  } catch {
+    summaryStatus("Couldn’t copy the summary. You can export your answers instead.");
+  }
+}
+
+function clearAnswers() {
+  totalsGeneration++;
+  for (const { id } of modules) delete answers[id];
+  const saved = saveAnswers();
+  for (const { id } of modules) refreshAnswer(id);
+  app.querySelectorAll("[data-answer-totals]").forEach((target) => { target.textContent = ""; });
+  summaryStatus(saved ? "Answers cleared on this device." : "Answers cleared in this tab. Saved answers could not be removed.");
+}
+
 function renderModule(module, index) {
   return `
     <section
@@ -834,6 +1011,7 @@ function renderModule(module, index) {
       <div class="module-inner">
         <p class="eyebrow">Section ${index + 1}</p>
         <h2 id="${escapeHtml(module.id)}-title">${escapeHtml(module.title)}</h2>
+        ${renderFirstQuestion(module.id)}
         ${renderImage(module.image)}
         ${renderTextSections(module)}
         ${renderInteraction(module)}
@@ -855,6 +1033,7 @@ function renderFinal() {
         <div class="spine-lines">
           ${finalPage.closingLines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
         </div>
+        ${renderFirstPictures()}
         <div class="final-actions" aria-label="Next steps">
           <a
             class="final-action primary"
@@ -932,6 +1111,7 @@ function render() {
   updateProgress(state.activeModuleIndex);
   initializeImageFallbacks();
   initializeObservers();
+  loadTotals();
   if (!initialHashHandled) {
     initialHashHandled = true;
     requestAnimationFrame(scrollToInitialHash);
@@ -1092,20 +1272,24 @@ async function copyArticleLink(button) {
   }
 }
 
+function downloadJson(filename, data) {
+  const file = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(file);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function exportProgress() {
   const error = app.querySelector("[data-export-error]");
   error.hidden = true;
   try {
-    const file = new Blob([JSON.stringify(state, null, 2) + "\n"], { type: "application/json" });
-    const url = URL.createObjectURL(file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "essay-progress.json";
-    try {
-      link.click();
-    } finally {
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    downloadJson("essay-progress.json", { ...state, answers: answerExport() });
   } catch {
     error.hidden = false;
   }
@@ -1234,6 +1418,29 @@ app.addEventListener("click", (event) => {
     copyArticleLink(actionTarget);
   }
   if (action === "export-progress") exportProgress();
+  if (action === "copy-summary") copySummary();
+  if (action === "clear-answers") clearAnswers();
+  if (action === "export-answers") {
+    try {
+      downloadJson("essay-answers.json", { answers: answerExport() });
+      summaryStatus("Answers exported.");
+    } catch {
+      summaryStatus("Answers couldn’t be exported. Try again.");
+    }
+  }
+});
+
+app.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-answer-form]");
+  if (!form) return;
+  event.preventDefault();
+  const id = form.closest("[data-first-question]").dataset.firstQuestion;
+  const option = new FormData(form).get("option");
+  if (answers[id] || !isAnswer(id, option)) return;
+  answers[id] = option;
+  const saved = saveAnswers();
+  refreshAnswer(id, saved ? "" : " (Saved in this tab only.)").focus({ preventScroll: true });
+  loadTotals(id, option);
 });
 
 app.addEventListener("input", (event) => {

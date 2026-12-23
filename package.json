@@ -2,11 +2,11 @@
   "name": "assumptions-essay",
   "private": true,
   "scripts": {
-    "lint": "node --check app.js",
-    "test:unit": "node --test tests/essay-text.test.js",
+    "lint": "node --check app.js && node --check first-pictures.js && node --check server/totals-server.js",
+    "test:unit": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
     "test": "npm run lint && npm run test:unit && npm run test:e2e",
-    "build": "mkdir -p dist && cp index.html styles.css app.js dist/ && cp -R assets dist/"
+    "build": "mkdir -p dist && cp index.html styles.css first-pictures.js app.js dist/ && cp -R assets dist/"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",

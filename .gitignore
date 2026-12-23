@@ -17,3 +17,5 @@ node_modules/
 test-results/
 playwright-report/
 dist/
+server/totals-data.json
+server/totals-data.json.tmp

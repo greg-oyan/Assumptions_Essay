@@ -908,6 +908,79 @@ button,
   min-width: 5.6rem;
 }
 
+.first-pictures-card {
+  max-width: 48rem;
+  margin-block: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-soft);
+}
+
+.first-pictures-card h3,
+.first-pictures-card legend {
+  margin: 0;
+  padding: 0;
+  font: 700 clamp(1.13rem, 2vw, 1.4rem)/1.3 system-ui, sans-serif;
+}
+
+.first-pictures-card fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.first-pictures-note {
+  color: var(--muted);
+}
+
+.first-picture-option {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.first-picture-option input {
+  flex: none;
+  accent-color: var(--ochre);
+}
+
+.first-pictures-card fieldset button {
+  margin-top: 0.75rem;
+}
+
+.first-pictures-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.first-pictures-list div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.first-pictures-list dt,
+[data-own-answer] {
+  font-weight: 700;
+}
+
+.first-pictures-list dd {
+  margin: 0;
+}
+
+[data-own-answer] {
+  scroll-margin-top: 8rem;
+}
+
+[data-own-answer]:empty,
+[data-summary-status]:empty {
+  margin: 0;
+}
+
 .reveal-on-scroll {
   opacity: 1;
   transform: none;

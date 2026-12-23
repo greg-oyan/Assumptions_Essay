@@ -79,7 +79,9 @@ npm audit --omit=dev
 
 The build copies the static site to `dist/`; no server-side runtime is needed. The Playwright suite starts its own local HTTP server.
 
+If you opt into the [anonymous totals backend](docs/TOTALS_BACKEND.md), serve `dist/` rather than the repository root so the counts file is not publicly served.
+
 ## Limits
 
 - Some historical images and source links require an internet connection. If a remote image fails to load, the essay uses a local placeholder. The page can still be read if connectivity drops after it loads; fresh offline visits are not supported.
-- Progress lives only in the current tab and resets on reload. Use **Export my progress (JSON)** on the closing screen to save a copy locally. Exporting does not send progress anywhere, and imported progress is not supported.
+- Widget progress lives only in the current tab and resets on reload. First-picture answers stay in this browser by default and can be cleared from the closing screen. **Export my progress (JSON)** includes widget progress and answers; **Export my answers (JSON)** downloads just the answers. Exporting does not send progress anywhere, and imports are not supported.

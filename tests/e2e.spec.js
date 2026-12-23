@@ -255,3 +255,121 @@ test("capture baseline PR screenshots", async ({ page }) => {
     await page.screenshot({ path: join(directory, `pr1-closing-${width}.png`) });
   }
 });
+
+async function saveFirstPicture(page, id, label) {
+  const question = page.locator(`[data-first-question="${id}"]`);
+  const option = question.getByRole("radio", { name: label });
+  await option.press("Space");
+  await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+  await expect(question.getByRole("status")).toContainText(`Your answer: ${label}`);
+  return question;
+}
+
+test("first impressions are optional, saved locally, and appear in the five-picture summary", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("https://**/*", (route) => route.abort());
+  const requests = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr"].includes(request.resourceType())) requests.push(request.url());
+  });
+  await page.goto("/#caves");
+  const question = page.locator('[data-first-question="caves"]');
+  await expect(question.getByRole("radio")).toHaveCount(4);
+  await expect(page.locator("#caves .hero-figure")).toBeVisible();
+  expect(await question.evaluate((element) => element.nextElementSibling.matches(".hero-figure"))).toBe(true);
+  await saveFirstPicture(page, "caves", "Hunters");
+  await saveFirstPicture(page, "titanic", "The iceberg");
+  await page.reload();
+  await expect(question.getByRole("status")).toHaveText("Your answer: Hunters");
+  await page.goto("/#final");
+  const summary = page.getByRole("region", { name: "Your Five First Pictures" });
+  await expect(summary.getByText("Not answered")).toHaveCount(3);
+  await expect(summary).toContainText("Your answers stay on this device unless you share or export them.");
+  await summary.getByRole("button", { name: "Copy summary" }).press("Enter");
+  await expect(summary.getByRole("status")).toHaveText("Summary copied.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Cave Paintings: Hunters");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"), summary.getByRole("button", { name: "Export my answers (JSON)" }).press("Enter")
+  ]);
+  expect(download.suggestedFilename()).toBe("essay-answers.json");
+  const payload = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(payload.answers).toHaveLength(5);
+  expect(payload.answers[0]).toMatchObject({ moduleId: "caves", optionId: "hunters", answer: "Hunters" });
+  expect(payload.answers[1]).toMatchObject({ moduleId: "west", optionId: null, answer: null });
+  await summary.getByRole("button", { name: "Clear my answers" }).press("Enter");
+  await expect(summary.getByText("Not answered")).toHaveCount(5);
+  await expect(summary.getByRole("status")).toHaveText("Answers cleared on this device.");
+  await page.reload();
+  await expect(summary.getByText("Not answered")).toHaveCount(5);
+  expect(requests).toEqual([]);
+});
+
+test("opt-in totals hide low counts and disclose released counts with the sampling caveat", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  const requests = [];
+  await page.route((url) => url.pathname === "/api/totals", (route) => {
+    const request = route.request();
+    requests.push({ method: request.method(), body: request.postDataJSON() });
+    return route.fulfill({ json: { minThreshold: 50, modules: {
+      caves: { available: true, totalCount: 49, counts: { hunters: 49, families: 0, ritual: 0, unsure: 0 } },
+      west: { available: true, totalCount: 50, counts: { outlaws: 20, cowboys: 18, town: 12, unsure: 0 } }
+    } } });
+  });
+  await page.goto("/?totalsEndpoint=/api/totals#caves");
+  const cave = await saveFirstPicture(page, "caves", "Hunters");
+  await expect(cave.getByText("Anonymous totals appear after at least 50 responses.")).toBeVisible();
+  await expect(cave.getByText("49", { exact: false })).toHaveCount(0);
+  const west = await saveFirstPicture(page, "west", "A busy frontier town");
+  await expect(west.getByText("Anonymous totals · 50 responses")).toBeVisible();
+  await expect(west.getByText("A busy frontier town: 12")).toBeVisible();
+  await expect(west.getByText("Readers are not a random sample.")).toBeVisible();
+  await page.reload();
+  await expect(west.getByText("Readers are not a random sample.")).toBeVisible();
+  expect(requests).toEqual([
+    { method: "POST", body: { moduleId: "caves", optionId: "hunters" } },
+    { method: "POST", body: { moduleId: "west", optionId: "town" } },
+    { method: "GET", body: null }
+  ]);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter(({ impact }) => impact === "critical" || impact === "serious")).toEqual([]);
+});
+
+test("a configured endpoint failure does not lose a saved answer", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.abort());
+  await page.addInitScript(() => { window.ASSUMPTIONS_CONFIG = { totalsEndpoint: "/api/totals" }; });
+  await page.route("**/api/totals", (route) => route.abort());
+  await page.goto("/#caves");
+  const cave = await saveFirstPicture(page, "caves", "Hunters");
+  await expect(cave.getByText("Anonymous totals are unavailable. Your answer is still here.")).toBeVisible();
+  await page.reload();
+  await expect(cave.getByRole("status")).toHaveText("Your answer: Hunters");
+});
+
+test("capture the first-picture question and end screen", async ({ page }) => {
+  const directory = process.env.ESSAY_SCREENSHOT_DIR;
+  test.skip(!directory, "Set ESSAY_SCREENSHOT_DIR to capture PR evidence");
+  await page.route("https://**/*", (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height, label] of [[1440, 900, "desktop"], [390, 844, "mobile"]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/#caves");
+    const question = page.locator('[data-first-question="caves"]');
+    await question.evaluate((section) => {
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - 200);
+    });
+    await expect(question.getByRole("button", { name: "Save my answer" })).toBeInViewport();
+    await page.screenshot({ path: join(directory, `pr3-${label}-${width}.png`) });
+    await saveFirstPicture(page, "caves", "Hunters");
+    await saveFirstPicture(page, "west", "A busy frontier town");
+    await saveFirstPicture(page, "titanic", "The iceberg");
+    await page.goto("/#final");
+    const summary = page.getByRole("region", { name: "Your Five First Pictures" });
+    await summary.evaluate((section) => {
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - 140);
+    });
+    await expect(summary.getByRole("button", { name: "Clear my answers" })).toBeInViewport();
+    await page.screenshot({ path: join(directory, `pr3-endscreen-${width}.png`) });
+    await summary.getByRole("button", { name: "Clear my answers" }).press("Enter");
+    await page.reload();
+  }
+});
