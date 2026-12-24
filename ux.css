@@ -1,0 +1,366 @@
+.contents-toggle {
+  display: none;
+}
+
+.search-button > span:first-child {
+  display: none;
+}
+
+.teacher-header:has([data-teacher-tools]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+@media (max-width: 760px) {
+  .topbar.has-menu {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 0.5rem;
+    padding: 0.4rem 0.75rem;
+  }
+
+  .topbar.has-menu .topbar-title {
+    font-size: 0.88rem;
+  }
+
+  .topbar.has-menu .progress {
+    grid-row: 2;
+    gap: 0;
+  }
+
+  .topbar.has-menu .topbar-tools {
+    gap: 0.25rem;
+  }
+
+  .topbar.has-menu .topbar-tools button {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+
+  .topbar.has-menu .contents-toggle {
+    display: block;
+  }
+
+  .topbar.has-menu .search-button > span:first-child {
+    display: inline;
+  }
+
+  .topbar.has-menu .search-text {
+    display: none;
+  }
+
+  .topbar.has-menu .track {
+    display: none;
+  }
+
+  .topbar.has-menu .track.is-open {
+    display: grid;
+    grid-template-columns: 1fr;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  .topbar.has-menu .track-step {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .topbar.has-menu .track-step::before {
+    width: 1.5rem;
+    flex: none;
+  }
+}
+
+.poll-overview {
+  margin-top: 1rem;
+}
+
+.poll-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-family: system-ui, sans-serif;
+}
+
+.poll-panel[hidden] {
+  display: none;
+}
+
+.poll-panel p {
+  margin: 0;
+}
+
+.poll-title {
+  font-weight: 720;
+}
+
+.poll-panel [aria-pressed="true"] {
+  border-color: var(--charcoal);
+  background: var(--charcoal);
+  color: var(--paper);
+}
+
+.poll-chart {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.poll-chart[hidden] {
+  display: none;
+}
+
+.poll-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.poll-key::before {
+  content: "";
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.35rem;
+  background: var(--ochre);
+}
+
+.poll-key--ussr::before {
+  background: var(--blue);
+}
+
+.poll-row {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.poll-year {
+  font-weight: 720;
+}
+
+.poll-bar {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-block: 2px;
+  font-size: 0.85rem;
+}
+
+.poll-bar i {
+  width: calc(var(--share) * 0.85);
+  height: 0.9rem;
+  background: var(--ochre);
+}
+
+.poll-bar--ussr i {
+  background: var(--blue);
+}
+
+.poll-table {
+  border-collapse: collapse;
+}
+
+.poll-table th,
+.poll-table td {
+  padding: 0.4rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.totals-bars {
+  padding-left: 0;
+  list-style: none;
+}
+
+.totals-bar {
+  display: block;
+  width: var(--share);
+  height: 0.55rem;
+  margin: 0.2rem 0 0.6rem;
+  background: var(--blue);
+}
+
+.ux-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: 80vh;
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+
+.ux-dialog::backdrop {
+  background: rgba(7, 6, 5, 0.6);
+}
+
+.ux-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.ux-dialog input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.palette-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.palette-list li[aria-selected="true"] {
+  background: var(--charcoal);
+  color: var(--paper);
+}
+
+kbd {
+  font: 0.8rem ui-monospace, monospace;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+}
+
+.shortcut-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+
+.shortcut-list dd {
+  margin: 0;
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --paper: white;
+    --paper-soft: white;
+    --paper-alt: white;
+    --paper-deep: white;
+    --tint: white;
+    --ink: black;
+    --ink-soft: black;
+    --muted: #222;
+    --quiet: #333;
+    --charcoal: black;
+    --ochre: #6b3f15;
+    --blue: #2f4d5e;
+  }
+
+  .topbar,
+  .teacher-header,
+  .offline-status,
+  .scroll-cue,
+  .reading-time,
+  .cover .button,
+  .first-pictures-card,
+  .final-actions,
+  .final-share,
+  .final-inner > div:last-child,
+  .layer-controls,
+  .timeline-slider,
+  .timeline-years,
+  .story-slider-wrap,
+  .timeline-close,
+  .poll-overview button,
+  .quiet-note,
+  .ux-dialog {
+    display: none !important;
+  }
+
+  .cover {
+    min-height: 0;
+    padding: 0 0 1rem;
+    background: white;
+  }
+
+  .cover h1 {
+    color: black;
+    text-shadow: none;
+    font-size: 36pt;
+  }
+
+  .cover-credit {
+    position: static;
+    background: white;
+    color: black;
+  }
+
+  .module-section,
+  .final-section {
+    padding: 1rem 0;
+  }
+
+  .poll-panel,
+  .poll-panel[hidden] {
+    display: grid;
+  }
+
+  .poll-panel [data-poll-view="chart"] {
+    display: none;
+  }
+
+  .poll-panel [data-poll-view="table"] {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .hidden-events,
+  .hidden-events.is-open {
+    max-height: none;
+    overflow: visible;
+    opacity: 1;
+    transform: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  figure,
+  .story-panels,
+  .provenance-stage,
+  .hidden-events article {
+    break-inside: avoid;
+  }
+
+  .hero-figure {
+    box-shadow: none;
+  }
+
+  .hero-figure img {
+    max-height: 9cm;
+    object-fit: contain;
+  }
+}

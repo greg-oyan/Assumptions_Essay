@@ -492,10 +492,11 @@ function escapeHtml(value) {
 
 function renderCover() {
   return `
-    <section id="cover" class="cover">
+    <section id="cover" class="cover" aria-label="Cover">
       <div class="cover-inner">
         <h1>What Do You See?</h1>
         <button class="button primary" type="button" data-action="go-to" data-target="caves">Begin</button>
+        <p class="reading-time">About ${readingMinutes()} min read</p>
       </div>
       <div class="scroll-cue" aria-hidden="true">
         <span>scroll</span>
@@ -510,14 +511,23 @@ function renderCover() {
   `;
 }
 
+function readingMinutes() {
+  const prose = [
+    ...activeModules.flatMap((module) => module.sections.flatMap((section) => [section.title, ...[].concat(section.body)])),
+    ...finalPage.body, ...finalPage.closingLines
+  ];
+  return Math.max(1, Math.ceil(prose.join(" ").split(/\s+/).length / 230));
+}
+
 function renderTopbar() {
+  const entries = [...activeModules, { id: "final", title: "Closing" }];
   return `
     <header class="topbar" aria-label="Essay progress">
       <a class="topbar-title" href="#cover" data-action="go-to" data-target="cover">What Do You See?</a>
-      <div class="progress" aria-label="Progress through essay sections">
+      <div class="progress">
         <div class="progress-label" data-progress-label>Section 1 of ${activeModules.length}: ${escapeHtml(activeModules[0].title)}</div>
-        <div class="track" style="--section-count: ${activeModules.length}" aria-label="Jump to a section">
-          ${activeModules.map((module, index) => `
+        <nav id="section-list" class="track" style="--section-count: ${entries.length}" aria-label="Sections">
+          ${entries.map((module, index) => `
             <button
               class="track-step ${index === 0 ? "is-active" : ""}"
               type="button"
@@ -525,10 +535,12 @@ function renderTopbar() {
               data-target="${escapeHtml(module.id)}"
               data-progress-index="${index}"
               aria-label="Go to ${escapeHtml(module.title)}"
-            ></button>
+            ><span>${escapeHtml(module.title)}</span></button>
           `).join("")}
-        </div>
+        </nav>
       </div>
+      <div class="topbar-tools" data-topbar-tools></div>
+      <div class="reading-progress" aria-hidden="true"><span data-reading-progress></span></div>
     </header>
   `;
 }
@@ -699,8 +711,72 @@ function renderTimelineInteraction(module) {
         ${points.map((point) => `<span>${point.year}</span>`).join("")}
       </div>
       <p class="source-inline">${escapeHtml(module.interaction.note)}</p>
+      ${renderPollOverview(module)}
     </section>
   `;
+}
+
+function renderPollOverview(module) {
+  const points = module.interaction.data;
+  const series = [["usa", "USA"], ["ussr", "USSR or Russia"]];
+  const open = Boolean(answers[module.id]);
+  return `
+    <div class="poll-overview" data-poll-overview>
+      <button class="share-button" type="button" data-action="toggle-poll" aria-expanded="${open}" aria-controls="poll-panel">${pollToggleLabel(open)}</button>
+      <div id="poll-panel" class="poll-panel" ${open ? "" : "hidden"}>
+        <p class="poll-title">All five polls: share crediting each country</p>
+        <p data-poll-own>${pollOwnAnswer(module.id)}</p>
+        <div class="share-row" role="group" aria-label="Poll view">
+          <button class="share-button" type="button" data-action="poll-view" data-view="chart" aria-pressed="true">Chart</button>
+          <button class="share-button" type="button" data-action="poll-view" data-view="table" aria-pressed="false">Table</button>
+        </div>
+        <div class="poll-chart" data-poll-view="chart" aria-hidden="true">
+          <p class="poll-legend">${series.map(([key, label]) => `<span class="poll-key poll-key--${key}">${label}</span>`).join("")}</p>
+          ${points.map((point) => `
+            <div class="poll-row">
+              <span class="poll-year">${point.year}</span>
+              <div>
+                ${series.map(([key]) => `<span class="poll-bar poll-bar--${key}" style="--share: ${point[key]}%"><i></i><b>${point[key]}%</b></span>`).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div data-poll-view="table" class="sr-only">
+          <table class="poll-table">
+            <caption>IFOP polls of French respondents</caption>
+            <thead><tr><th scope="col">Year</th>${series.map(([, label]) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
+            <tbody>${points.map((point) => `<tr><th scope="row">${point.year}</th>${series.map(([key]) => `<td>${point[key]}%</td>`).join("")}</tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function pollOwnAnswer(id) {
+  return answers[id] ? `Your first picture: ${escapeHtml(answerLabel(id))}` : "";
+}
+
+function pollToggleLabel(open) {
+  return open ? "Hide chart & table" : "Show chart & table";
+}
+
+function setPollOpen(open) {
+  const button = app.querySelector('[data-action="toggle-poll"]');
+  if (!button) return;
+  button.setAttribute("aria-expanded", String(open));
+  button.textContent = pollToggleLabel(open);
+  app.querySelector("#poll-panel").hidden = !open;
+}
+
+function setPollView(view) {
+  app.querySelectorAll('[data-action="poll-view"]').forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  });
+  const chart = app.querySelector('[data-poll-view="chart"]');
+  const table = app.querySelector('[data-poll-view="table"]');
+  chart.hidden = view !== "chart";
+  table.classList.toggle("sr-only", view !== "table");
 }
 
 function getStoryShiftPoint(module, position = state.titanicStoryIndex) {
@@ -804,6 +880,7 @@ function renderHiddenTimelineInteraction(module) {
           </article>
         `).join("")}
       </div>
+      <button class="share-button timeline-close" type="button" data-action="close-hidden-timeline" ${state.hiddenTimelineOpen ? "" : "hidden"}>Close timeline</button>
     </section>
   `;
 }
@@ -873,7 +950,7 @@ function renderTotals(id, record) {
   }
   target.innerHTML = `
     <p><strong>Anonymous totals · ${record.totalCount} responses</strong></p>
-    <ul>${options.map(([, label], index) => `<li>${escapeHtml(label)}: ${counts[index]}</li>`).join("")}</ul>
+    <ul class="totals-bars">${options.map(([, label], index) => `<li>${escapeHtml(label)}: ${counts[index]}<span class="totals-bar" style="--share: ${(counts[index] / record.totalCount) * 100}%" aria-hidden="true"></span></li>`).join("")}</ul>
     <p>Readers are not a random sample.</p>
   `;
 }
@@ -889,7 +966,7 @@ async function loadTotals(moduleId, optionId) {
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(6000)
   };
   try {
-    const response = await fetch(totalsEndpoint, moduleId ? {
+    const response = await fetch(totalsEndpoint, optionId !== undefined ? {
       ...requestOptions,
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -901,7 +978,8 @@ async function loadTotals(moduleId, optionId) {
     if (generation === totalsGeneration) ids.forEach((id) => renderTotals(id, data.modules[id]));
   } catch {
     if (generation === totalsGeneration) ids.forEach((id) => {
-      target(id).textContent = "Anonymous totals are unavailable. Your answer is still here.";
+      target(id).innerHTML = `<p>Anonymous totals are unavailable. Your answer is still here.</p>
+        <button class="share-button" type="button" data-action="retry-totals">Retry</button>`;
     });
   }
 }
@@ -923,7 +1001,7 @@ function answerLabel(id) {
 function renderFirstQuestion(id) {
   const { prompt, options } = questions[id];
   return `
-    <section class="first-pictures-card" data-first-question="${escapeHtml(id)}" aria-label="First picture question">
+    <section class="first-pictures-card" data-first-question="${escapeHtml(id)}" aria-label="First picture question, section ${activeModules.findIndex((module) => module.id === id) + 1}">
       <form data-answer-form ${answers[id] ? "hidden" : ""}>
         <fieldset>
           <legend>${escapeHtml(prompt)}</legend>
@@ -951,19 +1029,26 @@ function renderFirstPictures() {
       <p class="first-pictures-note">${totalsEndpoint
         ? "Your summary stays on this device unless you share or export it. Anonymous totals are on: new choices for the original five modules also go to the configured totals server. Clearing this device does not remove counted responses."
         : "Your answers stay on this device unless you share or export them."}</p>
+      <p class="answered-count" data-answered-count>${answeredCount()}</p>
       <dl class="first-pictures-list">
         ${activeModules.map(({ id, title }) => `
-          <div><dt>${escapeHtml(title)}</dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
+          <div class="${answers[id] ? "is-answered" : ""}"><dt><a href="#${escapeHtml(id)}" data-action="go-to" data-target="${escapeHtml(id)}">${escapeHtml(title)}</a></dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
         `).join("")}
       </dl>
       <div class="share-row">
         <button class="share-button" type="button" data-action="copy-summary">Copy summary</button>
+        ${navigator.share ? '<button class="share-button" type="button" data-action="share-summary">Share summary</button>' : ""}
         <button class="share-button" type="button" data-action="export-answers">Export my answers (JSON)</button>
         <button class="share-button" type="button" data-action="clear-answers">Clear my answers</button>
       </div>
       <p data-summary-status role="status"></p>
+      <button class="share-button" type="button" data-action="undo-clear" hidden>Undo</button>
     </section>
   `;
+}
+
+function answeredCount() {
+  return `${activeModules.filter(({ id }) => answers[id]).length} of ${activeModules.length} answered`;
 }
 
 function refreshAnswer(id, warning = "") {
@@ -973,7 +1058,15 @@ function refreshAnswer(id, warning = "") {
   if (!answers[id]) form.reset();
   const ownAnswer = section.querySelector("[data-own-answer]");
   ownAnswer.textContent = answers[id] ? `Your answer: ${answerLabel(id)}${warning}` : "";
-  app.querySelector(`[data-summary-answer="${id}"]`).textContent = answerLabel(id);
+  const summary = app.querySelector(`[data-summary-answer="${id}"]`);
+  summary.textContent = answerLabel(id);
+  summary.parentElement.classList.toggle("is-answered", Boolean(answers[id]));
+  app.querySelector("[data-answered-count]").textContent = answeredCount();
+  if (id === "wwii-memory") {
+    const own = app.querySelector("[data-poll-own]");
+    if (own) own.innerHTML = pollOwnAnswer(id);
+    setPollOpen(Boolean(answers[id]));
+  }
   return ownAnswer;
 }
 
@@ -991,24 +1084,55 @@ function summaryStatus(message) {
   app.querySelector("[data-summary-status]").textContent = message;
 }
 
-async function copySummary() {
-  const summary = ["Your Five First Pictures", ...activeModules.map(({ id, title }) =>
-    `${title}: ${answerLabel(id)}`)].join("\n");
+function summaryText() {
+  return ["Your Five First Pictures", ...activeModules.map(({ id, title }) =>
+    `${title}: ${answerLabel(id)}`), appUrl].join("\n");
+}
+
+async function shareSummary() {
   try {
-    await navigator.clipboard.writeText(summary);
+    await navigator.share({ text: summaryText() });
+    summaryStatus("Summary shared.");
+  } catch (error) {
+    if (error.name !== "AbortError") summaryStatus("Couldn’t share the summary. You can copy it instead.");
+  }
+}
+
+async function copySummary() {
+  try {
+    await navigator.clipboard.writeText(summaryText());
     summaryStatus("Summary copied.");
   } catch {
     summaryStatus("Couldn’t copy the summary. You can export your answers instead.");
   }
 }
 
+let clearedAnswers = null;
+
+function setUndo(previous) {
+  clearedAnswers = previous;
+  app.querySelector('[data-action="undo-clear"]').hidden = !previous;
+}
+
+function undoClear() {
+  Object.assign(answers, clearedAnswers);
+  const saved = saveAnswers();
+  for (const { id } of activeModules) refreshAnswer(id);
+  setUndo(null);
+  loadTotals();
+  summaryStatus(saved ? "Answers restored." : "Answers restored in this tab only.");
+  app.querySelector('[data-action="clear-answers"]').focus();
+}
+
 function clearAnswers() {
   totalsGeneration++;
+  const previous = Object.keys(answers).length ? { ...answers } : clearedAnswers;
   for (const { id } of activeModules) delete answers[id];
   const saved = saveAnswers();
   for (const { id } of activeModules) refreshAnswer(id);
   app.querySelectorAll("[data-answer-totals]").forEach((target) => { target.textContent = ""; });
   summaryStatus(saved ? "Answers cleared on this device." : "Answers cleared in this tab. Saved answers could not be removed.");
+  setUndo(previous);
 }
 
 function renderModule(module, index) {
@@ -1289,6 +1413,13 @@ function setHiddenTimeline(open) {
     events.classList.toggle("is-open", open);
     events.setAttribute("aria-hidden", String(!open));
   }
+  const close = app.querySelector('[data-action="close-hidden-timeline"]');
+  if (close) close.hidden = !open;
+}
+
+function closeHiddenTimeline() {
+  setHiddenTimeline(false);
+  app.querySelector("[data-hidden-timeline-bar]").focus();
 }
 
 async function copyArticleLink(button) {
@@ -1390,9 +1521,41 @@ function initializeImageFallbacks() {
   });
 }
 
+function syncProgressToScroll() {
+  const sections = app.querySelectorAll("[data-observed-section]");
+  const line = window.innerHeight * 0.4;
+  let index = 0;
+  sections.forEach((section) => {
+    if (section.getBoundingClientRect().top <= line) index = Number(section.dataset.moduleIndex);
+  });
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) index = activeModules.length;
+  if (index !== state.activeModuleIndex) updateProgress(index);
+  const bar = app.querySelector("[data-reading-progress]");
+  const range = document.documentElement.scrollHeight - window.innerHeight;
+  if (bar) bar.style.transform = `scaleX(${range > 0 ? Math.min(1, window.scrollY / range) : 0})`;
+}
+
+let progressFrame = 0;
+
+function scheduleProgressSync() {
+  if (progressFrame) return;
+  progressFrame = requestAnimationFrame(() => {
+    progressFrame = 0;
+    syncProgressToScroll();
+  });
+}
+
 function initializeObservers() {
   const animatedItems = app.querySelectorAll(".reveal-on-scroll");
-  const sections = app.querySelectorAll("[data-observed-section]");
+  window.addEventListener("scroll", scheduleProgressSync, { passive: true });
+  window.addEventListener("resize", scheduleProgressSync);
+  if (typeof window.ResizeObserver === "function") {
+    new window.ResizeObserver(scheduleProgressSync).observe(document.body);
+  } else {
+    app.addEventListener("toggle", scheduleProgressSync, true);
+    app.addEventListener("click", scheduleProgressSync);
+  }
+  scheduleProgressSync();
 
   if (typeof window.IntersectionObserver !== "function") {
     animatedItems.forEach((item) => item.classList.add("is-visible"));
@@ -1412,21 +1575,6 @@ function initializeObservers() {
   );
 
   animatedItems.forEach((item) => animationObserver.observe(item));
-
-  const sectionObserver = new window.IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-
-      if (visible) {
-        updateProgress(Number(visible.target.dataset.moduleIndex));
-      }
-    },
-    { rootMargin: "-28% 0px -52% 0px", threshold: [0.12, 0.3, 0.6] }
-  );
-
-  sections.forEach((section) => sectionObserver.observe(section));
 }
 
 app.addEventListener("click", (event) => {
@@ -1434,6 +1582,7 @@ app.addEventListener("click", (event) => {
   if (!actionTarget) return;
 
   const action = actionTarget.dataset.action;
+  if (actionTarget.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
   if (action === "go-to") {
     event.preventDefault();
     goTo(actionTarget.dataset.target);
@@ -1447,12 +1596,22 @@ app.addEventListener("click", (event) => {
   if (action === "toggle-hidden-timeline") {
     setHiddenTimeline(true);
   }
+  if (action === "close-hidden-timeline") closeHiddenTimeline();
+  if (action === "toggle-poll") setPollOpen(actionTarget.getAttribute("aria-expanded") !== "true");
+  if (action === "poll-view") setPollView(actionTarget.dataset.view);
+  if (action === "share-summary") shareSummary();
+  if (action === "undo-clear") undoClear();
   if (action === "copy-article-link") {
     copyArticleLink(actionTarget);
   }
   if (action === "export-progress") exportProgress();
   if (action === "copy-summary") copySummary();
   if (action === "clear-answers") clearAnswers();
+  if (action === "retry-totals") {
+    const section = actionTarget.closest("[data-first-question]");
+    if (actionTarget === document.activeElement) section.querySelector("[data-own-answer]").focus({ preventScroll: true });
+    loadTotals(section.dataset.firstQuestion);
+  }
   if (action === "export-answers") {
     try {
       downloadJson("essay-answers.json", { answers: answerExport() });
@@ -1472,6 +1631,7 @@ app.addEventListener("submit", (event) => {
   if (answers[id] || !isActiveAnswer(id, option)) return;
   answers[id] = option;
   const saved = saveAnswers();
+  setUndo(null);
   refreshAnswer(id, saved ? "" : " (Saved in this tab only.)").focus({ preventScroll: true });
   loadTotals(id, option);
 });
@@ -1485,6 +1645,10 @@ app.addEventListener("input", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.hiddenTimelineOpen && event.target.closest(".hidden-timeline-interaction")) {
+    closeHiddenTimeline();
+    return;
+  }
   const layerControls = event.target.closest(".layer-controls");
   if (!layerControls) return;
 
