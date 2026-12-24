@@ -25,7 +25,11 @@
   }
 
   setContents(false);
-  contents.addEventListener("click", () => setContents(!list.classList.contains("is-open")));
+  contents.addEventListener("click", () => {
+    const open = !list.classList.contains("is-open");
+    setContents(open);
+    if (open) list.querySelector(".is-active").focus();
+  });
   list.addEventListener("click", () => setContents(false));
 
   const theme = button("◐", "share-button", "Dark theme");

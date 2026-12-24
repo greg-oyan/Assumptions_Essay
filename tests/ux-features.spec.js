@@ -44,6 +44,9 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       if (width < 760) {
         await contents.press("Enter");
         await expect(contents).toHaveAttribute("aria-expanded", "true");
+        await expect(page.getByRole("button", { name: "Go to Cave Paintings" })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Go to Wild West" })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(contents).toBeFocused();
         await expect(contents).toHaveAttribute("aria-expanded", "false");
