@@ -722,7 +722,7 @@ function renderPollOverview(module) {
   const open = Boolean(answers[module.id]);
   return `
     <div class="poll-overview" data-poll-overview>
-      <button class="share-button" type="button" data-action="toggle-poll" aria-expanded="${open}" aria-controls="poll-panel">${open ? "Hide chart" : "Show chart"}</button>
+      <button class="share-button" type="button" data-action="toggle-poll" aria-expanded="${open}" aria-controls="poll-panel">${pollToggleLabel(open)}</button>
       <div id="poll-panel" class="poll-panel" ${open ? "" : "hidden"}>
         <p class="poll-title">All five polls: share crediting each country</p>
         <p data-poll-own>${pollOwnAnswer(module.id)}</p>
@@ -757,11 +757,15 @@ function pollOwnAnswer(id) {
   return answers[id] ? `Your first picture: ${escapeHtml(answerLabel(id))}` : "";
 }
 
+function pollToggleLabel(open) {
+  return open ? "Hide chart & table" : "Show chart & table";
+}
+
 function setPollOpen(open) {
   const button = app.querySelector('[data-action="toggle-poll"]');
   if (!button) return;
   button.setAttribute("aria-expanded", String(open));
-  button.textContent = open ? "Hide chart" : "Show chart";
+  button.textContent = pollToggleLabel(open);
   app.querySelector("#poll-panel").hidden = !open;
 }
 
@@ -962,7 +966,7 @@ async function loadTotals(moduleId, optionId) {
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(6000)
   };
   try {
-    const response = await fetch(totalsEndpoint, moduleId ? {
+    const response = await fetch(totalsEndpoint, optionId !== undefined ? {
       ...requestOptions,
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -974,7 +978,8 @@ async function loadTotals(moduleId, optionId) {
     if (generation === totalsGeneration) ids.forEach((id) => renderTotals(id, data.modules[id]));
   } catch {
     if (generation === totalsGeneration) ids.forEach((id) => {
-      target(id).textContent = "Anonymous totals are unavailable. Your answer is still here.";
+      target(id).innerHTML = `<p>Anonymous totals are unavailable. Your answer is still here.</p>
+        <button class="share-button" type="button" data-action="retry-totals">Retry</button>`;
     });
   }
 }
@@ -1544,6 +1549,12 @@ function initializeObservers() {
   const animatedItems = app.querySelectorAll(".reveal-on-scroll");
   window.addEventListener("scroll", scheduleProgressSync, { passive: true });
   window.addEventListener("resize", scheduleProgressSync);
+  if (typeof window.ResizeObserver === "function") {
+    new window.ResizeObserver(scheduleProgressSync).observe(document.body);
+  } else {
+    app.addEventListener("toggle", scheduleProgressSync, true);
+    app.addEventListener("click", scheduleProgressSync);
+  }
   scheduleProgressSync();
 
   if (typeof window.IntersectionObserver !== "function") {
@@ -1596,6 +1607,11 @@ app.addEventListener("click", (event) => {
   if (action === "export-progress") exportProgress();
   if (action === "copy-summary") copySummary();
   if (action === "clear-answers") clearAnswers();
+  if (action === "retry-totals") {
+    const section = actionTarget.closest("[data-first-question]");
+    if (actionTarget === document.activeElement) section.querySelector("[data-own-answer]").focus({ preventScroll: true });
+    loadTotals(section.dataset.firstQuestion);
+  }
   if (action === "export-answers") {
     try {
       downloadJson("essay-answers.json", { answers: answerExport() });

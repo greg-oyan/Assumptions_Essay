@@ -42,7 +42,13 @@
       media="print"
       onload="this.media='all'"
     >
-    <script>try { document.documentElement.dataset.theme = localStorage.getItem("assumptions:theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch {}</script>
+    <script>
+      (() => {
+        let savedTheme;
+        try { savedTheme = localStorage.getItem("assumptions:theme"); } catch {}
+        document.documentElement.dataset.theme = savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://greg-oyan.github.io/Assumptions_Essay/">
 <meta name="author" content="Greg Oyan">

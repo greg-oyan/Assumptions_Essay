@@ -1,8 +1,7 @@
 (function () {
-  const shell = document.querySelector(".essay-shell");
-  if (!shell) return;
-  const topbar = shell.querySelector(".topbar");
-  const list = topbar.querySelector("#section-list");
+  const tools = document.querySelector("[data-topbar-tools], [data-teacher-tools]");
+  if (!tools) return;
+  const list = document.getElementById("section-list");
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   const paletteKey = isMac ? "⌘K" : "Ctrl+K";
 
@@ -15,32 +14,37 @@
     return element;
   }
 
-  const contents = button("☰", "share-button contents-toggle", "Contents");
-  contents.setAttribute("aria-controls", "section-list");
-  topbar.classList.add("has-menu");
+  const contents = list && button("☰", "share-button contents-toggle", "Contents");
 
   function setContents(open) {
     list.classList.toggle("is-open", open);
     contents.setAttribute("aria-expanded", String(open));
   }
 
-  setContents(false);
-  contents.addEventListener("click", () => {
-    const open = !list.classList.contains("is-open");
-    setContents(open);
-    if (open) list.querySelector(".is-active").focus();
-  });
-  list.addEventListener("click", () => setContents(false));
+  if (contents) {
+    contents.setAttribute("aria-controls", "section-list");
+    list.closest(".topbar").classList.add("has-menu");
+    setContents(false);
+    contents.addEventListener("click", () => {
+      const open = !list.classList.contains("is-open");
+      setContents(open);
+      if (open) list.querySelector(".is-active").focus();
+    });
+    list.addEventListener("click", () => setContents(false));
+    tools.append(contents);
+  }
 
   const theme = button("◐", "share-button", "Dark theme");
   const search = button("", "share-button search-button", `Search (${paletteKey})`);
   search.innerHTML = '<span aria-hidden="true">⌕</span><span class="search-text">Search</span>';
   const help = button("?", "share-button", "Keyboard shortcuts (?)");
-  topbar.querySelector("[data-topbar-tools]").append(contents, search, theme, help);
+  tools.append(search, theme, help);
 
   const root = document.documentElement;
   const system = window.matchMedia("(prefers-color-scheme: dark)");
   const themeKey = "assumptions:theme";
+  const systemTheme = () => system.matches ? "dark" : "light";
+  let chosenTheme = false;
 
   function savedTheme() {
     try { return localStorage.getItem(themeKey); } catch { return null; }
@@ -53,13 +57,14 @@
 
   function toggleTheme() {
     const next = root.dataset.theme === "dark" ? "light" : "dark";
+    chosenTheme = true;
     setTheme(next);
     try { localStorage.setItem(themeKey, next); } catch { /* lasts for this tab */ }
   }
 
-  setTheme(root.dataset.theme || "light");
+  setTheme(root.dataset.theme || systemTheme());
   system.addEventListener("change", () => {
-    if (!savedTheme()) setTheme(system.matches ? "dark" : "light");
+    if (!chosenTheme && !savedTheme()) setTheme(systemTheme());
   });
   theme.addEventListener("click", toggleTheme);
 
@@ -95,14 +100,24 @@
   const results = palette.querySelector("ul");
 
   const jump = (id) => () => goTo(id);
-  const commands = [
+  const visit = (href) => () => { location.href = href; };
+  const pageCommands = list ? [
     { label: "Cover", run: jump("cover") },
     ...activeModules.map(({ id, title }) => ({ label: title, run: jump(id) })),
     { label: "Closing: your answers", run: jump("final") },
-    { label: "Teacher’s Guide", run: () => { location.href = "teachers.html"; } },
-    { label: "Switch light or dark theme", run: toggleTheme },
+    { label: "Teacher’s Guide", run: visit("teachers.html") },
     { label: "Copy summary of your answers", run: () => { goTo("final"); copySummary(); } },
-    { label: "Print the essay", run: () => window.print() },
+    { label: "Print the essay", run: () => window.print() }
+  ] : [
+    { label: "Return to the essay", run: visit("index.html") },
+    ...[...document.querySelectorAll(".teacher-topics h3 a")].map((link) => ({
+      label: link.textContent,
+      run: visit(link.href)
+    }))
+  ];
+  const commands = [
+    ...pageCommands,
+    { label: "Switch light or dark theme", run: toggleTheme },
     { label: "Keyboard shortcuts", key: "?", run: () => shortcuts.showModal() }
   ];
   let matches = commands;
@@ -174,18 +189,22 @@
   help.addEventListener("click", () => shortcuts.showModal());
 
   document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const editing = target instanceof Element && (target.isContentEditable || target.closest("input, textarea, select"));
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
       event.preventDefault();
       if (palette.open) palette.close();
       else openPalette();
-    } else if (event.key === "?" && !event.ctrlKey && !event.metaKey && !palette.open && !shortcuts.open) {
+    } else if (event.key === "?" && !editing && !event.ctrlKey && !event.metaKey && !event.altKey && !palette.open && !shortcuts.open) {
       event.preventDefault();
       shortcuts.showModal();
-    } else if (event.key === "Escape" && list.classList.contains("is-open")) {
+    } else if (event.key === "Escape" && list?.classList.contains("is-open") && !document.querySelector("dialog[open]")) {
       setContents(false);
       contents.focus();
     }
   });
+
+  if (!list) return;
 
   let printRestore = [];
   window.addEventListener("beforeprint", () => {

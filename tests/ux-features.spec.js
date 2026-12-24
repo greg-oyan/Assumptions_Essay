@@ -38,6 +38,28 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
 
+    test("reading progress recomputes when the poll overview changes the page height", async ({ page }) => {
+      await page.goto("/#wwii-memory");
+      const toggle = page.getByRole("button", { name: "Show chart & table", exact: true });
+      await toggle.scrollIntoViewIfNeeded();
+      const dimensions = () => page.locator("[data-reading-progress]").evaluate((bar) => ({
+        y: window.scrollY,
+        range: document.documentElement.scrollHeight - window.innerHeight,
+        displayed: Number(bar.style.transform.slice(7, -1))
+      }));
+      const discrepancy = async () => {
+        const { y, range, displayed } = await dimensions();
+        return Math.abs(y / range - displayed);
+      };
+      await expect.poll(discrepancy).toBeLessThan(0.001);
+      const before = await dimensions();
+      await toggle.click();
+      const after = await dimensions();
+      expect(after.range).toBeGreaterThan(before.range);
+      expect(after.y).toBe(before.y);
+      await expect.poll(discrepancy).toBeLessThan(0.001);
+    });
+
     test("the section list works by keyboard", async ({ page }) => {
       await page.goto("/#caves");
       const contents = page.getByRole("button", { name: /^Contents/ });
@@ -107,6 +129,47 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(help).toBeFocused();
     });
 
+    test("? stays in editable controls instead of opening the shortcut sheet", async ({ page }) => {
+      await page.goto("/#caves");
+      await expect(page.getByRole("button", { name: "Keyboard shortcuts (?)" })).toBeVisible();
+      await page.locator("main").evaluate((main) => {
+        main.insertAdjacentHTML("afterbegin", `<input id="test-input"><textarea id="test-textarea"></textarea>
+          <select id="test-select"><option>Option</option></select>
+          <div contenteditable><span tabindex="0" id="test-editable">Editable</span></div>`);
+        window.addEventListener("keydown", (event) => {
+          document.body.dataset.shortcutPrevented = String(event.defaultPrevented);
+        });
+      });
+      const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+      for (const id of ["test-input", "test-textarea", "test-select", "test-editable"]) {
+        await page.locator("#" + id).focus();
+        await page.keyboard.press("?");
+        await expect(sheet).toBeHidden();
+        await expect(page.locator("body")).toHaveAttribute("data-shortcut-prevented", "false");
+      }
+      await expect(page.locator("#test-input")).toHaveValue("?");
+      await expect(page.locator("#test-textarea")).toHaveValue("?");
+    });
+
+    if (width === 390) {
+      test("Escape closes either dialog before closing the Contents menu", async ({ page }) => {
+        await page.goto("/#caves");
+        const contents = page.getByRole("button", { name: "Contents" });
+        await contents.press("Enter");
+        for (const [key, name] of [["Control+k", "Search"], ["?", "Keyboard shortcuts"]]) {
+          await page.keyboard.press(key);
+          const dialog = page.getByRole("dialog", { name });
+          await expect(dialog).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(dialog).toBeHidden();
+          await expect(contents).toHaveAttribute("aria-expanded", "true");
+        }
+        await page.keyboard.press("Escape");
+        await expect(contents).toHaveAttribute("aria-expanded", "false");
+        await expect(contents).toBeFocused();
+      });
+    }
+
     test("theme follows the system until chosen, then persists on both pages", async ({ page }) => {
       const root = page.locator("html");
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -122,6 +185,51 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.goto("/teachers.html");
       await expect(root).toHaveAttribute("data-theme", "dark");
       expect(await seriousViolations(page)).toEqual([]);
+    });
+
+    test("both pages start in system dark mode even when storage cannot be read", async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript(() => {
+        Storage.prototype.getItem = () => { throw new DOMException("Storage is blocked", "SecurityError"); };
+      });
+      await page.route("**/ux.js", (route) => route.fulfill({ contentType: "application/javascript", body: "" }));
+      for (const path of ["/", "/teachers.html"]) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      }
+    });
+
+    test("the Teacher’s Guide supports system and saved themes, shortcuts, and section search", async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto("/teachers.html");
+      const theme = page.getByRole("button", { name: "Dark theme" });
+      await expect(theme).toHaveAttribute("aria-pressed", "false");
+      const size = await theme.boundingBox();
+      expect(size.width).toBeGreaterThanOrEqual(44);
+      expect(size.height).toBeGreaterThanOrEqual(44);
+      expect(await seriousViolations(page)).toEqual([]);
+
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(theme).toHaveAttribute("aria-pressed", "true");
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.keyboard.press("?");
+      const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+      await expect(sheet).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+
+      await theme.press("Enter");
+      await page.reload();
+      await expect(theme).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("Meta+k");
+      const palette = page.getByRole("dialog", { name: "Search" });
+      await expect(palette).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      await page.getByRole("combobox").fill("ttnc");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/index\.html#titanic$/);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     });
 
     for (const theme of ["light", "dark"]) {
@@ -162,6 +270,19 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(panel).toContainText("Your first picture: Soviet Union");
       await page.reload();
       await expect(panel).toBeVisible();
+    });
+
+    test("the poll disclosure names both views even after reopening the table", async ({ page }) => {
+      await page.goto("/#wwii-memory");
+      const show = page.getByRole("button", { name: "Show chart & table", exact: true });
+      const hide = page.getByRole("button", { name: "Hide chart & table", exact: true });
+      await show.press("Enter");
+      await page.getByRole("button", { name: "Table", exact: true }).press("Enter");
+      await expect(hide).toBeVisible();
+      await hide.press("Enter");
+      await show.press("Enter");
+      await expect(page.getByRole("table", { name: "IFOP polls of French respondents" })).toBeVisible();
+      await expect(hide).toHaveAttribute("aria-expanded", "true");
     });
 
     test("results summary counts, links back, shares and can undo a clear", async ({ page }) => {
@@ -218,6 +339,37 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(bars).toHaveCount(4);
       const widths = await bars.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
       expect(widths[0] / widths[1]).toBeCloseTo(3, 1);
+    });
+
+    test("anonymous totals can be retried without resubmitting the saved answer", async ({ page }) => {
+      const methods = [];
+      await page.route((url) => url.pathname === "/api/totals", (route) => {
+        methods.push(route.request().method());
+        return methods.length < 3 ? route.fulfill({ status: 503 }) : route.fulfill({ json: {
+          minThreshold: 50,
+          modules: { caves: { available: true, totalCount: 50, counts: { hunters: 50, families: 0, ritual: 0, unsure: 0 } } }
+        } });
+      });
+      await page.goto("/?totalsEndpoint=/api/totals#caves");
+      const question = page.locator('[data-first-question="caves"]');
+      const retry = question.getByRole("button", { name: "Retry" });
+      const own = question.getByRole("status");
+      await expect(retry).toBeHidden();
+      await question.getByRole("radio", { name: "Hunters" }).press("Space");
+      await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+      await expect(question.getByText("Anonymous totals are unavailable. Your answer is still here.")).toBeVisible();
+      await expect(retry).toBeVisible();
+      const size = await retry.boundingBox();
+      expect(size.width).toBeGreaterThanOrEqual(44);
+      expect(size.height).toBeGreaterThanOrEqual(44);
+      await retry.press("Enter");
+      await expect(retry).toBeVisible();
+      await expect(own).toHaveText("Your answer: Hunters");
+      await retry.press("Enter");
+      await expect(question.getByText("Anonymous totals · 50 responses")).toBeVisible();
+      await expect(own).toHaveText("Your answer: Hunters");
+      await expect(retry).toBeHidden();
+      expect(methods).toEqual(["POST", "GET", "GET"]);
     });
 
     test("the timeline closes by button and Escape and returns focus", async ({ page }) => {
