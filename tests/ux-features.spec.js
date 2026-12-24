@@ -239,6 +239,9 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(page.locator(".topbar")).toBeHidden();
       await expect(page.locator("#renaissance [data-hidden-events] article").last()).toBeVisible();
       await expect(page.locator("#caves .sources li").first()).toBeVisible();
+      const polls = page.locator("#poll-panel table");
+      await expect(polls.getByRole("row")).toHaveCount(6);
+      expect((await polls.boundingBox()).height).toBeGreaterThan(100);
       await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
       await expect(page.locator("#caves .sources")).not.toHaveAttribute("open", "");

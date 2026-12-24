@@ -311,6 +311,25 @@ kbd {
     padding: 1rem 0;
   }
 
+  .poll-panel,
+  .poll-panel[hidden] {
+    display: grid;
+  }
+
+  .poll-panel [data-poll-view="chart"] {
+    display: none;
+  }
+
+  .poll-panel [data-poll-view="table"] {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
   .hidden-events,
   .hidden-events.is-open {
     max-height: none;
