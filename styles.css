@@ -120,7 +120,7 @@ button,
   background:
     radial-gradient(circle at 52% 35%, rgba(255, 246, 229, 0.18), transparent 22rem),
     linear-gradient(180deg, rgba(7, 6, 5, 0.32) 0%, rgba(7, 6, 5, 0.58) 48%, rgba(7, 6, 5, 0.86) 100%),
-    url("assets/social/cave-painting-og.jpg") center / cover;
+    url("assets/images/lascaux-painting.jpg") center / cover;
   background-color: #15110d;
 }
 
@@ -214,7 +214,7 @@ button,
 .scroll-cue {
   position: absolute;
   left: 50%;
-  bottom: 1.4rem;
+  bottom: 2.6rem;
   display: grid;
   justify-items: center;
   gap: 0.45rem;
@@ -237,6 +237,19 @@ button,
   border-right: 1px solid currentColor;
   border-bottom: 1px solid currentColor;
   transform: rotate(45deg);
+}
+
+.cover-credit {
+  position: absolute;
+  inset: auto 1rem 0.65rem;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  background: #25211d;
+  color: #fff8ec;
+  text-align: center;
+  font: 0.75rem/1.4 system-ui, sans-serif;
 }
 
 .topbar {
