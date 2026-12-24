@@ -5,7 +5,7 @@ const modules = [
     id: "caves",
     title: "Cave Paintings",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/1/1e/Lascaux_painting.jpg",
+      url: "assets/images/lascaux-painting.jpg",
       fallback: "assets/placeholders/cave-paintings.svg",
       alt: "Large animal figures painted on the wall at Lascaux.",
       title: "Lascaux cave painting",
@@ -74,7 +74,7 @@ const modules = [
     id: "west",
     title: "Wild West",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/5/5d/Deadwood_1876a.jpg",
+      url: "assets/images/deadwood-1876.jpg",
       fallback: "assets/placeholders/wild-west.svg",
       alt: "Deadwood, Dakota Territory, photographed from a hillside in 1876.",
       title: "Deadwood, Dakota Territory, 1876",
@@ -101,7 +101,7 @@ const modules = [
         {
           id: "buffalo-bill",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/3/3c/Buffalo_Bill%27s_wild_west_and_congress_of_rough_riders_of_the_world_LCCN94513621.jpg",
+            url: "assets/images/buffalo-bill-wild-west.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "A color lithograph poster for Buffalo Bill's Wild West and Congress of Rough Riders of the World.",
             title: "Buffalo Bill's Wild West poster",
@@ -119,7 +119,7 @@ const modules = [
         {
           id: "great-train",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/9/9b/The_Great_Train_Robbery_0017.jpg",
+            url: "assets/images/the-great-train-robbery.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "Screenshot from the 1903 film The Great Train Robbery.",
             title: "The Great Train Robbery",
@@ -137,7 +137,7 @@ const modules = [
         {
           id: "deadwood",
           image: {
-            url: "https://upload.wikimedia.org/wikipedia/commons/5/5d/Deadwood_1876a.jpg",
+            url: "assets/images/deadwood-1876.jpg",
             fallback: "assets/placeholders/wild-west.svg",
             alt: "Deadwood, Dakota Territory, photographed from a hillside in 1876.",
             title: "Deadwood in 1876",
@@ -246,7 +246,7 @@ const modules = [
     id: "titanic",
     title: "Titanic",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/f/fd/RMS_Titanic_3.jpg",
+      url: "assets/images/rms-titanic.jpg",
       fallback: "assets/placeholders/titanic.svg",
       alt: "RMS Titanic at sea.",
       title: "RMS Titanic",
@@ -346,7 +346,7 @@ const modules = [
     id: "renaissance",
     title: "Renaissance",
     image: {
-      url: "https://upload.wikimedia.org/wikipedia/commons/f/fc/Laurentius_de_Voltolina_001.jpg",
+      url: "assets/images/medieval-lecture.jpg",
       fallback: "assets/placeholders/renaissance.svg",
       alt: "Medieval university lecture scene by Laurentius de Voltolina.",
       title: "Liber ethicorum des Henricus de Alemannia",
@@ -468,6 +468,18 @@ const state = {
 let initialHashHandled = false;
 
 const app = document.querySelector("#app");
+const builtInQuestions = window.AssumptionsFirstPictures?.questions || {};
+const { minThreshold } = window.AssumptionsFirstPictures || {};
+const activeModules = [...modules, ...(window.AssumptionsModuleKit?.getAssumptionModules({
+  includeProposed: window.ASSUMPTIONS_CONFIG?.includeProposedModules === true
+}) || [])];
+const questions = { ...builtInQuestions, ...Object.fromEntries(
+  activeModules.filter((module) => module.question).map(({ id, question }) => [id, question])
+) };
+const answersKey = "assumptions:first-pictures:v1";
+const answers = readAnswers();
+const totalsEndpoint = configuredTotalsEndpoint();
+let totalsGeneration = 0;
 
 function escapeHtml(value) {
   return String(value)
@@ -489,6 +501,11 @@ function renderCover() {
         <span>scroll</span>
         <span class="scroll-chevron"></span>
       </div>
+      <p class="cover-credit">
+        <a href="${escapeHtml(modules[0].image.sourceUrl)}">Lascaux photograph</a> by
+        <a href="https://commons.wikimedia.org/wiki/User:Prof_saxx">Prof saxx</a> ·
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+      </p>
     </section>
   `;
 }
@@ -498,9 +515,9 @@ function renderTopbar() {
     <header class="topbar" aria-label="Essay progress">
       <a class="topbar-title" href="#cover" data-action="go-to" data-target="cover">What Do You See?</a>
       <div class="progress" aria-label="Progress through essay sections">
-        <div class="progress-label" data-progress-label>Section 1 of ${modules.length}: ${escapeHtml(modules[0].title)}</div>
-        <div class="track" aria-label="Jump to a section">
-          ${modules.map((module, index) => `
+        <div class="progress-label" data-progress-label>Section 1 of ${activeModules.length}: ${escapeHtml(activeModules[0].title)}</div>
+        <div class="track" style="--section-count: ${activeModules.length}" aria-label="Jump to a section">
+          ${activeModules.map((module, index) => `
             <button
               class="track-step ${index === 0 ? "is-active" : ""}"
               type="button"
@@ -558,7 +575,7 @@ function renderLayerInteraction(module) {
         <h3 id="${escapeHtml(module.id)}-interaction-title">One image, three frames</h3>
         <p>${escapeHtml(module.interaction.intro)}</p>
       </div>
-      <div class="layer-controls" role="toolbar" aria-label="Interpretive layers">
+      <div class="layer-controls" role="group" aria-label="Interpretive layers">
         ${layers.map((layer) => `
           <button
             class="layer-button ${layer.id === state.caveLayer ? "is-active" : ""}"
@@ -585,10 +602,11 @@ function renderLayerInteraction(module) {
               class="cave-overlay ${layer.id === state.caveLayer ? "is-active" : ""}"
               src="${escapeHtml(layer.overlayImage)}"
               alt="${escapeHtml(layer.overlayAlt)}"
+              aria-hidden="${layer.id !== state.caveLayer}"
             >
           `).join("")}
         </div>
-        <figcaption data-layer-caption></figcaption>
+        <figcaption data-layer-caption aria-live="polite"></figcaption>
       </figure>
     </section>
   `;
@@ -614,7 +632,7 @@ function renderProvenanceStage(module) {
           loading="lazy"
         >
       </button>
-      <div class="provenance-copy">
+      <div class="provenance-copy" data-provenance-copy>
         <h4>${escapeHtml(item.label)}</h4>
         ${isRevealed ? `
           <ul>
@@ -638,6 +656,7 @@ function renderProvenanceInteraction(module) {
         <p>${escapeHtml(module.interaction.intro)}</p>
       </div>
       ${renderProvenanceStage(module)}
+      <p class="sr-only" role="status" data-provenance-status></p>
     </section>
   `;
 }
@@ -699,7 +718,7 @@ function renderStoryPanel(module) {
   const story = getStoryShiftPoint(module);
 
   return `
-    <article class="story-panel story-panel--${escapeHtml(story.style)}" data-story-panel aria-live="polite">
+    <article class="story-panel story-panel--${escapeHtml(story.style)}" data-story-panel>
       <div class="story-panel-meta">
         <p class="story-era">${escapeHtml(story.era)}</p>
         <p class="story-artifact">${escapeHtml(story.artifact)}</p>
@@ -734,6 +753,7 @@ function renderStoryShiftInteraction(module) {
           style="--story-progress: ${story.progress}%"
           data-action="titanic-story-slider"
           aria-label="Move through Titanic story eras"
+          aria-valuetext="${escapeHtml(story.era)}"
         >
         <div class="story-ticks" aria-hidden="true">
           ${eras.map((era, index) => `
@@ -748,7 +768,7 @@ function renderStoryShiftInteraction(module) {
             ${module.interaction.fixedItems.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
           </ul>
         </article>
-        <div class="story-changing-panel">
+        <div class="story-changing-panel" aria-live="polite">
           <p class="story-panel-label">The frame</p>
           ${renderStoryPanel(module)}
         </div>
@@ -770,11 +790,12 @@ function renderHiddenTimelineInteraction(module) {
         type="button"
         data-action="toggle-hidden-timeline"
         data-hidden-timeline-bar
+        aria-controls="hidden-timeline-events"
         aria-expanded="${state.hiddenTimelineOpen ? "true" : "false"}"
       >
         <span>${escapeHtml(module.interaction.label)}</span>
       </button>
-      <div class="hidden-events ${state.hiddenTimelineOpen ? "is-open" : ""}" data-hidden-events>
+      <div id="hidden-timeline-events" class="hidden-events ${state.hiddenTimelineOpen ? "is-open" : ""}" data-hidden-events aria-hidden="${!state.hiddenTimelineOpen}">
         ${module.interaction.events.map((event) => `
           <article>
             <span>${escapeHtml(event.year)}</span>
@@ -813,6 +834,183 @@ function renderSources(module) {
   `;
 }
 
+function readAnswers() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(answersKey));
+    return Object.fromEntries(Object.entries(saved || {}).filter(([id, option]) => isActiveAnswer(id, option)));
+  } catch {
+    return {};
+  }
+}
+
+function isActiveAnswer(id, option) {
+  return typeof option === "string" && Object.hasOwn(questions, id) &&
+    Object.hasOwn(questions[id].options, option);
+}
+
+function configuredTotalsEndpoint() {
+  const value = new URLSearchParams(location.search).get("totalsEndpoint") ||
+    window.ASSUMPTIONS_CONFIG?.totalsEndpoint;
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value, location.href);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderTotals(id, record) {
+  const target = app.querySelector(`[data-first-question="${id}"] [data-answer-totals]`);
+  const options = Object.entries(questions[id].options);
+  const counts = options.map(([option]) => record?.counts?.[option]);
+  if (record?.available !== true || !Number.isSafeInteger(record.totalCount) ||
+      record.totalCount < minThreshold || !counts.every((count) => Number.isSafeInteger(count) && count >= 0) ||
+      counts.reduce((sum, count) => sum + count, 0) !== record.totalCount) {
+    target.textContent = "Anonymous totals appear after at least 50 responses.";
+    return;
+  }
+  target.innerHTML = `
+    <p><strong>Anonymous totals · ${record.totalCount} responses</strong></p>
+    <ul>${options.map(([, label], index) => `<li>${escapeHtml(label)}: ${counts[index]}</li>`).join("")}</ul>
+    <p>Readers are not a random sample.</p>
+  `;
+}
+
+async function loadTotals(moduleId, optionId) {
+  if (!totalsEndpoint) return;
+  const generation = totalsGeneration;
+  const ids = (moduleId ? [moduleId] : Object.keys(answers)).filter((id) => Object.hasOwn(builtInQuestions, id));
+  if (!ids.length) return;
+  const target = (id) => app.querySelector(`[data-first-question="${id}"] [data-answer-totals]`);
+  ids.forEach((id) => { target(id).textContent = "Loading anonymous totals…"; });
+  const requestOptions = {
+    credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(6000)
+  };
+  try {
+    const response = await fetch(totalsEndpoint, moduleId ? {
+      ...requestOptions,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moduleId, optionId })
+    } : requestOptions);
+    if (!response.ok) throw new Error("Totals unavailable");
+    const data = await response.json();
+    if (!data?.modules || data.minThreshold !== minThreshold) throw new Error("Invalid totals");
+    if (generation === totalsGeneration) ids.forEach((id) => renderTotals(id, data.modules[id]));
+  } catch {
+    if (generation === totalsGeneration) ids.forEach((id) => {
+      target(id).textContent = "Anonymous totals are unavailable. Your answer is still here.";
+    });
+  }
+}
+
+function saveAnswers() {
+  try {
+    if (Object.keys(answers).length) localStorage.setItem(answersKey, JSON.stringify(answers));
+    else localStorage.removeItem(answersKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function answerLabel(id) {
+  return questions[id].options[answers[id]] || "Not answered";
+}
+
+function renderFirstQuestion(id) {
+  const { prompt, options } = questions[id];
+  return `
+    <section class="first-pictures-card" data-first-question="${escapeHtml(id)}" aria-label="First picture question">
+      <form data-answer-form ${answers[id] ? "hidden" : ""}>
+        <fieldset>
+          <legend>${escapeHtml(prompt)}</legend>
+          <p class="first-pictures-note">Optional. Choose your first impression, or keep reading.</p>
+          ${totalsEndpoint && Object.hasOwn(builtInQuestions, id) ? '<p class="first-pictures-note">Anonymous totals are on. Saving sends only this choice to the configured totals server.</p>' : ""}
+          ${Object.entries(options).map(([optionId, label]) => `
+            <label class="first-picture-option">
+              <input type="radio" name="option" value="${escapeHtml(optionId)}" required>
+              <span>${escapeHtml(label)}</span>
+            </label>
+          `).join("")}
+          <button type="submit" class="share-button">Save my answer</button>
+        </fieldset>
+      </form>
+      <p data-own-answer role="status" tabindex="-1">${answers[id] ? `Your answer: ${escapeHtml(answerLabel(id))}` : ""}</p>
+      <div data-answer-totals aria-live="polite"></div>
+    </section>
+  `;
+}
+
+function renderFirstPictures() {
+  return `
+    <section class="first-pictures-card" aria-labelledby="first-pictures-title">
+      <h3 id="first-pictures-title">Your Five First Pictures</h3>
+      <p class="first-pictures-note">${totalsEndpoint
+        ? "Your summary stays on this device unless you share or export it. Anonymous totals are on: new choices for the original five modules also go to the configured totals server. Clearing this device does not remove counted responses."
+        : "Your answers stay on this device unless you share or export them."}</p>
+      <dl class="first-pictures-list">
+        ${activeModules.map(({ id, title }) => `
+          <div><dt>${escapeHtml(title)}</dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
+        `).join("")}
+      </dl>
+      <div class="share-row">
+        <button class="share-button" type="button" data-action="copy-summary">Copy summary</button>
+        <button class="share-button" type="button" data-action="export-answers">Export my answers (JSON)</button>
+        <button class="share-button" type="button" data-action="clear-answers">Clear my answers</button>
+      </div>
+      <p data-summary-status role="status"></p>
+    </section>
+  `;
+}
+
+function refreshAnswer(id, warning = "") {
+  const section = app.querySelector(`[data-first-question="${id}"]`);
+  const form = section.querySelector("form");
+  form.hidden = Boolean(answers[id]);
+  if (!answers[id]) form.reset();
+  const ownAnswer = section.querySelector("[data-own-answer]");
+  ownAnswer.textContent = answers[id] ? `Your answer: ${answerLabel(id)}${warning}` : "";
+  app.querySelector(`[data-summary-answer="${id}"]`).textContent = answerLabel(id);
+  return ownAnswer;
+}
+
+function answerExport() {
+  return activeModules.map(({ id, title }) => ({
+    moduleId: id,
+    title,
+    question: questions[id].prompt,
+    optionId: answers[id] || null,
+    answer: answers[id] ? answerLabel(id) : null
+  }));
+}
+
+function summaryStatus(message) {
+  app.querySelector("[data-summary-status]").textContent = message;
+}
+
+async function copySummary() {
+  const summary = ["Your Five First Pictures", ...activeModules.map(({ id, title }) =>
+    `${title}: ${answerLabel(id)}`)].join("\n");
+  try {
+    await navigator.clipboard.writeText(summary);
+    summaryStatus("Summary copied.");
+  } catch {
+    summaryStatus("Couldn’t copy the summary. You can export your answers instead.");
+  }
+}
+
+function clearAnswers() {
+  totalsGeneration++;
+  for (const { id } of activeModules) delete answers[id];
+  const saved = saveAnswers();
+  for (const { id } of activeModules) refreshAnswer(id);
+  app.querySelectorAll("[data-answer-totals]").forEach((target) => { target.textContent = ""; });
+  summaryStatus(saved ? "Answers cleared on this device." : "Answers cleared in this tab. Saved answers could not be removed.");
+}
+
 function renderModule(module, index) {
   return `
     <section
@@ -825,6 +1023,8 @@ function renderModule(module, index) {
       <div class="module-inner">
         <p class="eyebrow">Section ${index + 1}</p>
         <h2 id="${escapeHtml(module.id)}-title">${escapeHtml(module.title)}</h2>
+        ${module.status === "proposed" ? '<p class="first-pictures-note">Status: proposed / pending Greg’s approval</p>' : ""}
+        ${renderFirstQuestion(module.id)}
         ${renderImage(module.image)}
         ${renderTextSections(module)}
         ${renderInteraction(module)}
@@ -837,7 +1037,7 @@ function renderModule(module, index) {
 
 function renderFinal() {
   return `
-    <section id="final" class="final-section" data-observed-section data-module-index="${modules.length}">
+    <section id="final" class="final-section" data-observed-section data-module-index="${activeModules.length}">
       <div class="final-inner reveal-on-scroll">
         <h2>${escapeHtml(finalPage.heading)}</h2>
         <div class="final-copy">
@@ -846,6 +1046,7 @@ function renderFinal() {
         <div class="spine-lines">
           ${finalPage.closingLines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
         </div>
+        ${renderFirstPictures()}
         <div class="final-actions" aria-label="Next steps">
           <a
             class="final-action primary"
@@ -875,7 +1076,7 @@ function renderFinal() {
               href="${escapeHtml(shareLinks.linkedIn)}"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Share on LinkedIn"
+              aria-label="in — Share on LinkedIn"
             >in</a>
             <a
               class="share-button"
@@ -893,9 +1094,15 @@ function renderFinal() {
               class="share-button copy"
               type="button"
               data-action="copy-article-link"
-              aria-label="Copy article link"
+              aria-label="Copy link to the article"
             >Copy link</button>
           </div>
+        </div>
+        <div>
+          <button class="share-button" type="button" data-action="export-progress">Export my progress (JSON)</button>
+          <p data-export-error role="alert" hidden>Progress couldn’t be exported. Try again.</p>
+          <p><a href="teachers.html">Teacher’s Guide</a></p>
+          <p data-room-status role="status" hidden></p>
         </div>
       </div>
     </section>
@@ -908,7 +1115,7 @@ function render() {
       ${renderCover()}
       ${renderTopbar()}
       <main>
-        ${modules.map(renderModule).join("")}
+        ${activeModules.map(renderModule).join("")}
         ${renderFinal()}
       </main>
     </div>
@@ -919,10 +1126,29 @@ function render() {
   updateProgress(state.activeModuleIndex);
   initializeImageFallbacks();
   initializeObservers();
+  loadTotals();
+  showRoomStatus();
   if (!initialHashHandled) {
     initialHashHandled = true;
     requestAnimationFrame(scrollToInitialHash);
   }
+}
+
+async function showRoomStatus() {
+  const result = await window.AssumptionsRoomMode?.connectRoomMode({
+    config: window.ASSUMPTIONS_CONFIG?.roomMode,
+    search: location.search,
+    client: window.ASSUMPTIONS_CONFIG?.roomClient
+  });
+  const messages = {
+    invalid: "Enter a valid room code to join. You can still read the essay on your own.",
+    unavailable: "Room mode is unavailable. You can still read the essay on your own.",
+    joined: "Room joined."
+  };
+  if (!Object.hasOwn(messages, result)) return;
+  const status = app.querySelector("[data-room-status]");
+  status.hidden = false;
+  status.textContent = messages[result];
 }
 
 function getCaveModule() {
@@ -959,7 +1185,9 @@ function updateCaveLayer(layerId) {
   });
 
   overlays.forEach((overlay) => {
-    overlay.classList.toggle("is-active", overlay.dataset.layer === layerId);
+    const isActive = overlay.dataset.layer === layerId;
+    overlay.classList.toggle("is-active", isActive);
+    overlay.setAttribute("aria-hidden", String(!isActive));
   });
 
   if (caption) {
@@ -981,8 +1209,13 @@ function advanceProvenance() {
   }
 
   if (stage) {
+    const hadFocus = stage.contains(document.activeElement);
     stage.outerHTML = renderProvenanceStage(west);
     initializeImageFallbacks();
+    if (hadFocus) app.querySelector('[data-action="advance-provenance"]').focus({ preventScroll: true });
+    const status = app.querySelector("[data-provenance-status]");
+    const copy = app.querySelector("[data-provenance-copy]");
+    status.textContent = copy.querySelector("ul")?.innerText || copy.querySelector("h4").textContent;
     window.scrollTo(scrollLeft, scrollTop);
   }
 }
@@ -1009,6 +1242,7 @@ function updateWwiiTimeline(position) {
 
   if (slider) {
     slider.value = state.wwiiPosition;
+    slider.setAttribute("aria-valuetext", String(values.year));
     slider.style.setProperty("--slider-progress", `${values.progress}%`);
   }
   if (year) year.textContent = values.year;
@@ -1028,6 +1262,7 @@ function setTitanicStory(index) {
 
   if (slider) {
     slider.value = state.titanicStoryIndex;
+    slider.setAttribute("aria-valuetext", story.era);
     slider.style.setProperty("--story-progress", `${story.progress}%`);
   }
 
@@ -1052,6 +1287,7 @@ function setHiddenTimeline(open) {
   }
   if (events) {
     events.classList.toggle("is-open", open);
+    events.setAttribute("aria-hidden", String(!open));
   }
 }
 
@@ -1059,12 +1295,43 @@ async function copyArticleLink(button) {
   try {
     await navigator.clipboard.writeText(articleUrl);
     button.textContent = "Copied";
+    button.setAttribute("aria-label", "Copied — copy link to the article");
     window.setTimeout(() => {
       button.textContent = "Copy link";
+      button.setAttribute("aria-label", "Copy link to the article");
     }, 1500);
   } catch {
     window.prompt("Copy this link:", articleUrl);
   }
+}
+
+function downloadJson(filename, data) {
+  const file = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(file);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function exportProgress() {
+  const error = app.querySelector("[data-export-error]");
+  error.hidden = true;
+  try {
+    downloadJson("essay-progress.json", { ...state, answers: answerExport() });
+  } catch {
+    error.hidden = false;
+  }
+}
+
+function updateOfflineStatus() {
+  document.getElementById("offline-status").textContent = navigator.onLine
+    ? ""
+    : "You’re offline. Some images and external links may be unavailable.";
 }
 
 function goTo(targetId) {
@@ -1072,6 +1339,12 @@ function goTo(targetId) {
   if (!target) return;
 
   history.pushState(null, "", `#${targetId}`);
+  const heading = target.querySelector("h1, h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  if (target.hasAttribute("data-module-index")) updateProgress(target.dataset.moduleIndex);
   target.scrollIntoView({
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     block: "start"
@@ -1086,14 +1359,14 @@ function scrollToInitialHash() {
 }
 
 function updateProgress(index) {
-  const normalizedIndex = Math.max(0, Math.min(modules.length, Number(index)));
+  const normalizedIndex = Math.max(0, Math.min(activeModules.length, Number(index)));
   state.activeModuleIndex = normalizedIndex;
   const label = app.querySelector("[data-progress-label]");
-  const activeModule = modules[normalizedIndex];
+  const activeModule = activeModules[normalizedIndex];
 
   if (label) {
     label.textContent = activeModule
-      ? `Section ${normalizedIndex + 1} of ${modules.length}: ${activeModule.title}`
+      ? `Section ${normalizedIndex + 1} of ${activeModules.length}: ${activeModule.title}`
       : "Closing";
   }
 
@@ -1101,16 +1374,19 @@ function updateProgress(index) {
     const stepIndex = Number(step.dataset.progressIndex);
     step.classList.toggle("is-active", stepIndex === normalizedIndex);
     step.classList.toggle("is-past", stepIndex < normalizedIndex);
+    if (stepIndex === normalizedIndex) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
   });
 }
 
 function initializeImageFallbacks() {
-  app.querySelectorAll("img[data-fallback]").forEach((image) => {
-    image.addEventListener("error", () => {
-      if (image.dataset.failedFallback === "true") return;
-      image.dataset.failedFallback = "true";
+  app.querySelectorAll("img[data-fallback]:not([data-fallback-ready])").forEach((image) => {
+    image.dataset.fallbackReady = "";
+    const useFallback = () => {
       image.src = image.dataset.fallback || fallbackImage;
-    });
+    };
+    if (image.complete && image.naturalWidth === 0) useFallback();
+    else image.addEventListener("error", useFallback, { once: true });
   });
 }
 
@@ -1174,6 +1450,30 @@ app.addEventListener("click", (event) => {
   if (action === "copy-article-link") {
     copyArticleLink(actionTarget);
   }
+  if (action === "export-progress") exportProgress();
+  if (action === "copy-summary") copySummary();
+  if (action === "clear-answers") clearAnswers();
+  if (action === "export-answers") {
+    try {
+      downloadJson("essay-answers.json", { answers: answerExport() });
+      summaryStatus("Answers exported.");
+    } catch {
+      summaryStatus("Answers couldn’t be exported. Try again.");
+    }
+  }
+});
+
+app.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-answer-form]");
+  if (!form) return;
+  event.preventDefault();
+  const id = form.closest("[data-first-question]").dataset.firstQuestion;
+  const option = new FormData(form).get("option");
+  if (answers[id] || !isActiveAnswer(id, option)) return;
+  answers[id] = option;
+  const saved = saveAnswers();
+  refreshAnswer(id, saved ? "" : " (Saved in this tab only.)").focus({ preventScroll: true });
+  loadTotals(id, option);
 });
 
 app.addEventListener("input", (event) => {
@@ -1207,9 +1507,16 @@ document.addEventListener("keydown", (event) => {
 
 window.addEventListener("hashchange", () => {
   const targetId = window.location.hash.replace("#", "");
-  const index = modules.findIndex((module) => module.id === targetId);
+  const index = activeModules.findIndex((module) => module.id === targetId);
   if (index >= 0) updateProgress(index);
-  if (targetId === "final") updateProgress(modules.length);
+  if (targetId === "final") updateProgress(activeModules.length);
 });
 
-render();
+window.addEventListener("online", updateOfflineStatus);
+window.addEventListener("offline", updateOfflineStatus);
+updateOfflineStatus();
+try {
+  render();
+} catch {
+  document.getElementById("app-error").hidden = false;
+}

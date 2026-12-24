@@ -1,0 +1,53 @@
+[
+  {
+    "filename": "lascaux-painting.jpg",
+    "path": "assets/images/lascaux-painting.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg",
+    "credit": "Prof saxx (photograph; credited in the original Commons upload)",
+    "license": "CC BY-SA 3.0 Unported",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "filename": "cave-painting-og.jpg",
+    "path": "assets/social/cave-painting-og.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg",
+    "credit": "Prof saxx (photograph; credited in the original Commons upload)",
+    "license": "CC BY-SA 3.0 Unported",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "filename": "deadwood-1876.jpg",
+    "path": "assets/images/deadwood-1876.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Deadwood_1876a.jpg",
+    "credit": "Unknown photographer; Commons source: GeoEpochePanorama, no. 13 (2018), p. 90",
+    "license": "Public domain (Commons PD-old)"
+  },
+  {
+    "filename": "buffalo-bill-wild-west.jpg",
+    "path": "assets/images/buffalo-bill-wild-west.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Buffalo_Bill%27s_wild_west_and_congress_of_rough_riders_of_the_world_LCCN94513621.jpg",
+    "credit": "Courier Litho. Co. (original copyright line); Library of Congress, Prints and Photographs Division, cph.3g03169",
+    "license": "Public domain (Commons PD-old-70-1923)"
+  },
+  {
+    "filename": "the-great-train-robbery.jpg",
+    "path": "assets/images/the-great-train-robbery.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Great_Train_Robbery_0017.jpg",
+    "credit": "Edwin S. Porter; film screenshot via Wikimedia Commons",
+    "license": "Public domain in the United States (Commons PD-US)"
+  },
+  {
+    "filename": "rms-titanic.jpg",
+    "path": "assets/images/rms-titanic.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:RMS_Titanic_3.jpg",
+    "credit": "Francis Godolphin Osbourne Stuart",
+    "license": "Public domain (Commons PD-Scan, PD-old-auto-expired; death year 1923)"
+  },
+  {
+    "filename": "medieval-lecture.jpg",
+    "path": "assets/images/medieval-lecture.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Laurentius_de_Voltolina_001.jpg",
+    "credit": "Laurentius de Voltolina; reproduction via The Yorck Project / DIRECTMEDIA",
+    "license": "Public domain (Commons PD-Art, PD-old-100)"
+  }
+]
