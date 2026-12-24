@@ -42,6 +42,7 @@
       media="print"
       onload="this.media='all'"
     >
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem("assumptions:theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch {}</script>
     <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://greg-oyan.github.io/Assumptions_Essay/">
 <meta name="author" content="Greg Oyan">
@@ -52,10 +53,15 @@
     <div id="app" class="app"><p>Greg Oyan’s interactive essay examines how memory, media and culture shape five pictures of history.</p></div>
     <p id="app-error" role="alert" hidden>The interactive essay could not load. Reload the page to try again.</p>
     <noscript><p>JavaScript is needed to display the interactive essay.</p></noscript>
-    <small style="display:block;font:12px/1.5 system-ui;margin:4px 0">Built by <a href="https://greg-oyan.github.io/" style="color:inherit">Greg Oyan</a></small>
+    <footer><small style="display:block;font:12px/1.5 system-ui;margin:4px 0">Built by <a href="https://greg-oyan.github.io/" style="color:inherit">Greg Oyan</a></small></footer>
     <script src="first-pictures.js"></script>
     <script src="module-kit.js"></script>
     <script src="room-mode.js"></script>
     <script src="app.js" onerror="document.getElementById('app-error').hidden = false"></script>
+    <script>
+      const uxStyles = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "ux.css" });
+      uxStyles.onload = () => document.body.append(Object.assign(document.createElement("script"), { src: "ux.js" }));
+      document.head.append(uxStyles);
+    </script>
   </body>
 </html>
