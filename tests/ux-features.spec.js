@@ -189,6 +189,18 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.reload();
       await expect(question.getByRole("status")).toHaveText("Your answer: Hunters");
 
+      const prevented = await summary.getByRole("link", { name: "Wild West" }).evaluate((link) =>
+        [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }].map((init) => {
+          let result;
+          window.addEventListener("click", (event) => {
+            result = event.defaultPrevented;
+            event.preventDefault();
+          }, { once: true });
+          link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+          return result;
+        }));
+      expect(prevented).toEqual([false, false, false, false, false]);
+      await expect(page).toHaveURL(/#caves$|#final$/);
       await summary.getByRole("link", { name: "Wild West" }).press("Enter");
       await expect(page.getByRole("heading", { name: "Wild West", exact: true })).toBeFocused();
     });

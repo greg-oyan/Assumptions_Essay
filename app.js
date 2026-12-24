@@ -1571,6 +1571,7 @@ app.addEventListener("click", (event) => {
   if (!actionTarget) return;
 
   const action = actionTarget.dataset.action;
+  if (actionTarget.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
   if (action === "go-to") {
     event.preventDefault();
     goTo(actionTarget.dataset.target);
