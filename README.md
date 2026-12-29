@@ -15,7 +15,7 @@ https://greg-oyan.github.io/Assumptions_Essay/
 
 ## Why it matters
 
-**Why it matters:** we rarely choose our mental pictures of history. This lets readers catch one of their own in the act.
+We rarely choose our mental pictures of history. This lets readers catch one of their own in the act.
 
 ## Status
 
