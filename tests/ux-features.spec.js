@@ -63,7 +63,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     test("the section list works by keyboard", async ({ page }) => {
       await page.goto("/#caves");
       const contents = page.getByRole("button", { name: /^Contents/ });
-      if (width < 760) {
+      if (width < 768) {
         await contents.press("Enter");
         await expect(contents).toHaveAttribute("aria-expanded", "true");
         await expect(page.getByRole("button", { name: "Go to Cave Paintings" })).toBeFocused();
@@ -80,27 +80,63 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       }
       await page.getByRole("button", { name: "Go to Titanic" }).press("Enter");
       await expect(page.getByRole("heading", { name: "Titanic", exact: true })).toBeFocused();
-      if (width < 760) {
+      if (width < 768) {
         await expect(page.locator("[data-progress-label]")).toBeVisible();
         expect((await page.locator(".topbar").boundingBox()).height).toBeLessThan(90);
       }
     });
 
+    test("header stays minimal and moves theme and shortcut help to the footer", async ({ page }) => {
+      await page.goto("/#caves");
+      const headerButtons = page.locator(".topbar-tools button:visible");
+      const footer = page.locator("footer");
+      await expect(footer.getByRole("button", { name: "Dark theme" })).toBeVisible();
+      if (width < 768) {
+        await expect(headerButtons).toHaveCount(1);
+        await expect(headerButtons.first()).toHaveAttribute("aria-label", "Contents");
+        await expect(page.locator(".topbar-tools")).not.toContainText("?");
+        await expect(footer.getByRole("button", { name: "Keyboard shortcuts" })).toBeHidden();
+      } else {
+        await expect(headerButtons).toHaveCount(1);
+        const search = headerButtons.first();
+        await expect(search).toHaveAttribute("aria-label", "Search");
+        await expect(search).toHaveAttribute("title", /Search \((Ctrl\+K|⌘K)\)/);
+        await expect(search).toHaveText("");
+        await expect(footer.getByRole("button", { name: "Keyboard shortcuts" })).toBeVisible();
+      }
+
+      await page.goto("/teachers.html");
+      const teacherHeaderButtons = page.locator("[data-teacher-tools] button:visible");
+      if (width < 768) {
+        await expect(teacherHeaderButtons).toHaveCount(0);
+      } else {
+        await expect(teacherHeaderButtons).toHaveCount(1);
+        await expect(teacherHeaderButtons.first()).toHaveAttribute("aria-label", "Search");
+      }
+    });
+
     test("command palette searches, runs, reports no matches and restores focus", async ({ page }) => {
       await page.goto("/#caves");
-      const search = page.getByRole("button", { name: /^Search/ });
-      await search.press("Enter");
       const input = page.getByRole("combobox", { name: "Search sections and actions" });
+      if (width >= 768) {
+        const search = page.getByRole("button", { name: "Search", exact: true });
+        await search.press("Enter");
+        await expect(input).toBeFocused();
+        await input.fill("zzzz");
+        await expect(page.getByText("No matches. Try a section name.")).toBeVisible();
+        await page.keyboard.press("Enter");
+        await expect(input).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(input).toBeHidden();
+        await expect(search).toBeFocused();
+      } else {
+        await expect(page.locator(".search-button")).toBeHidden();
+      }
+
+      await page.keyboard.press("Control+k");
       await expect(input).toBeFocused();
       await input.fill("zzzz");
       await expect(page.getByText("No matches. Try a section name.")).toBeVisible();
-      await page.keyboard.press("Enter");
-      await expect(input).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(input).toBeHidden();
-      await expect(search).toBeFocused();
-
-      await page.keyboard.press("Control+k");
       await input.fill("ttnc");
       await expect(page.getByRole("option")).toHaveText(["Titanic"]);
       expect(await seriousViolations(page)).toEqual([]);
@@ -123,15 +159,17 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       expect(await seriousViolations(page)).toEqual([]);
       await page.keyboard.press("Escape");
       await expect(sheet).toBeHidden();
-      const help = page.getByRole("button", { name: "Keyboard shortcuts (?)" });
-      await help.press("Enter");
-      await sheet.getByRole("button", { name: "Close" }).press("Enter");
-      await expect(help).toBeFocused();
+      if (width >= 768) {
+        const help = page.locator("footer").getByRole("button", { name: "Keyboard shortcuts", exact: true });
+        await help.press("Enter");
+        await sheet.getByRole("button", { name: "Close" }).press("Enter");
+        await expect(help).toBeFocused();
+      }
     });
 
     test("? stays in editable controls instead of opening the shortcut sheet", async ({ page }) => {
       await page.goto("/#caves");
-      await expect(page.getByRole("button", { name: "Keyboard shortcuts (?)" })).toBeVisible();
+      await expect(page.locator("footer").getByRole("button", { name: "Dark theme" })).toBeVisible();
       await page.locator("main").evaluate((main) => {
         main.insertAdjacentHTML("afterbegin", `<input id="test-input"><textarea id="test-textarea"></textarea>
           <select id="test-select"><option>Option</option></select>
@@ -150,6 +188,25 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(page.locator("#test-input")).toHaveValue("?");
       await expect(page.locator("#test-textarea")).toHaveValue("?");
     });
+
+    if (width === 1440) {
+      test("touch devices hide keyboard hints in tooltips", async ({ page }) => {
+        await page.addInitScript(() => {
+          const orig = window.matchMedia.bind(window);
+          window.matchMedia = (query) => {
+            if (query === "(hover: none), (pointer: coarse)") {
+              return { matches: true, media: query, addEventListener() {}, removeEventListener() {} };
+            }
+            return orig(query);
+          };
+        });
+        await page.goto("/#caves");
+        const search = page.getByRole("button", { name: "Search", exact: true });
+        await expect(search).toHaveAttribute("title", "Search");
+        const help = page.locator("footer .shortcuts-button");
+        await expect(help).not.toHaveAttribute("title", /\?/);
+      });
+    }
 
     if (width === 390) {
       test("Escape closes either dialog before closing the Contents menu", async ({ page }) => {
