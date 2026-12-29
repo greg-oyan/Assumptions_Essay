@@ -1,20 +1,98 @@
+.ux-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
 .contents-toggle {
   display: none;
 }
 
-.search-button > span:first-child {
-  display: none;
+.ux-icon-button:hover {
+  border-color: var(--line);
+  background: var(--wash);
+  color: var(--ink);
 }
 
-.teacher-header:has([data-teacher-tools]) {
+.ux-icon-button:focus-visible,
+.footer-tool-button:focus-visible {
+  outline: 3px solid var(--ochre);
+  outline-offset: 3px;
+}
+
+.teacher-header:has([data-teacher-tools]),
+footer:has([data-footer-tools]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.5rem 1rem;
 }
 
-@media (max-width: 760px) {
+footer:not(.teacher-header):has([data-footer-tools]) {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.footer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.footer-tool-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 0.82rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.footer-tool-button:hover {
+  border-color: var(--line);
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.footer-tool-button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  .shortcuts-button,
+  .palette-list kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .search-button {
+    display: none;
+  }
+
   .topbar.has-menu {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 0.5rem;
@@ -34,22 +112,8 @@
     gap: 0.25rem;
   }
 
-  .topbar.has-menu .topbar-tools button {
-    width: 2.75rem;
-    padding: 0;
-    font-size: 1.1rem;
-  }
-
   .topbar.has-menu .contents-toggle {
-    display: block;
-  }
-
-  .topbar.has-menu .search-button > span:first-child {
-    display: inline;
-  }
-
-  .topbar.has-menu .search-text {
-    display: none;
+    display: inline-flex;
   }
 
   .topbar.has-menu .track {
@@ -278,6 +342,7 @@ kbd {
 
   .topbar,
   .teacher-header,
+  .footer-tools,
   .offline-status,
   .scroll-cue,
   .reading-time,

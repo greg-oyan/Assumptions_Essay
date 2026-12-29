@@ -4,6 +4,7 @@
   const list = document.getElementById("section-list");
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   const paletteKey = isMac ? "⌘K" : "Ctrl+K";
+  const touchDevice = window.matchMedia("(hover: none), (pointer: coarse)");
 
   function button(label, className, name = label) {
     const element = document.createElement("button");
@@ -14,7 +15,10 @@
     return element;
   }
 
-  const contents = list && button("☰", "share-button contents-toggle", "Contents");
+  const contents = list && button("", "ux-icon-button contents-toggle", "Contents");
+  if (contents) {
+    contents.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
+  }
 
   function setContents(open) {
     list.classList.toggle("is-open", open);
@@ -34,11 +38,34 @@
     tools.append(contents);
   }
 
-  const theme = button("◐", "share-button", "Dark theme");
-  const search = button("", "share-button search-button", `Search (${paletteKey})`);
-  search.innerHTML = '<span aria-hidden="true">⌕</span><span class="search-text">Search</span>';
-  const help = button("?", "share-button", "Keyboard shortcuts (?)");
-  tools.append(search, theme, help);
+  const search = button("", "ux-icon-button search-button", "Search");
+  search.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>';
+  tools.append(search);
+
+  const theme = button("", "footer-tool-button theme-toggle", "Dark theme");
+  theme.innerHTML = '<span aria-hidden="true">◐</span><span>Dark theme</span>';
+  const help = button("Keyboard shortcuts", "footer-tool-button shortcuts-button", "Keyboard shortcuts");
+
+  function syncKeyboardHints() {
+    if (touchDevice.matches) {
+      search.title = "Search";
+      help.removeAttribute("title");
+    } else {
+      search.title = `Search (${paletteKey})`;
+      help.title = "Keyboard shortcuts (?)";
+    }
+  }
+  syncKeyboardHints();
+  touchDevice.addEventListener("change", syncKeyboardHints);
+
+  const footer = document.querySelector("footer");
+  if (footer) {
+    const footerTools = document.createElement("div");
+    footerTools.className = "footer-tools";
+    footerTools.dataset.footerTools = "";
+    footerTools.append(theme, help);
+    footer.append(footerTools);
+  }
 
   const root = document.documentElement;
   const system = window.matchMedia("(prefers-color-scheme: dark)");
