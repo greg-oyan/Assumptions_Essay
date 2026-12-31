@@ -258,9 +258,7 @@ test("capture baseline PR screenshots", async ({ page }) => {
 
 async function saveFirstPicture(page, id, label) {
   const question = page.locator(`[data-first-question="${id}"]`);
-  const option = question.getByRole("radio", { name: label });
-  await option.press("Space");
-  await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+  await question.getByRole("button", { name: label }).press("Enter");
   await expect(question.getByRole("status")).toContainText(`Your answer: ${label}`);
   return question;
 }
@@ -274,7 +272,7 @@ test("first impressions are optional, saved locally, and appear in the five-pict
   });
   await page.goto("/#caves");
   const question = page.locator('[data-first-question="caves"]');
-  await expect(question.getByRole("radio")).toHaveCount(4);
+  await expect(question.locator("form").getByRole("button")).toHaveCount(4);
   await expect(page.locator("#caves .hero-figure")).toBeVisible();
   expect(await question.evaluate((element) => element.nextElementSibling.matches(".hero-figure"))).toBe(true);
   await saveFirstPicture(page, "caves", "Hunters");
@@ -357,7 +355,7 @@ test("capture the first-picture question and end screen", async ({ page }) => {
     await question.evaluate((section) => {
       window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - 200);
     });
-    await expect(question.getByRole("button", { name: "Save my answer" })).toBeInViewport();
+    await expect(question.getByRole("button", { name: "Hunters" })).toBeInViewport();
     await page.screenshot({ path: join(directory, `pr3-${label}-${width}.png`) });
     await saveFirstPicture(page, "caves", "Hunters");
     await saveFirstPicture(page, "west", "A busy frontier town");

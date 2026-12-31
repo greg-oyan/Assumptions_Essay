@@ -85,8 +85,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(sources.getByRole("link", { name: "Lascaux dating overview" })).toBeVisible();
 
       const question = page.locator('[data-first-question="caves"]');
-      await question.getByText("Families").click();
-      await question.getByRole("button", { name: "Save my answer" }).click();
+      await question.getByRole("button", { name: "Families" }).click();
       await page.reload();
       await expect(question.getByRole("status")).toHaveText("Your answer: Families");
 

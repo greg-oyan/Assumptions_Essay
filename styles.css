@@ -1009,23 +1009,50 @@ button,
   color: var(--muted);
 }
 
-.first-picture-option {
+.first-picture-options {
   display: flex;
-  gap: 0.55rem;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.first-picture-option {
   min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 1rem/1.3 system-ui, sans-serif;
   cursor: pointer;
 }
 
-.first-picture-option input {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: var(--ochre);
+.first-picture-option:hover {
+  border-color: var(--ink);
 }
 
-.first-pictures-card fieldset button {
-  margin-top: 0.75rem;
+.own-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: center;
+}
+
+.own-answer p {
+  margin: 0;
+}
+
+.text-button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .first-pictures-list {
@@ -1732,4 +1759,18 @@ button,
 
 .first-pictures-list div.is-answered {
   border-left-color: var(--ochre);
+}
+
+/* In a section the question is one quiet strip, so the photograph stays in view. */
+.first-pictures-card[data-first-question] {
+  max-width: none;
+  margin-block: 1rem 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.share-row[hidden],
+.first-pictures-card [hidden] {
+  display: none;
 }
