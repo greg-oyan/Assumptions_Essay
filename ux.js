@@ -68,14 +68,7 @@
   }
 
   const root = document.documentElement;
-  const system = window.matchMedia("(prefers-color-scheme: dark)");
   const themeKey = "assumptions:theme";
-  const systemTheme = () => system.matches ? "dark" : "light";
-  let chosenTheme = false;
-
-  function savedTheme() {
-    try { return localStorage.getItem(themeKey); } catch { return null; }
-  }
 
   function setTheme(value) {
     root.dataset.theme = value;
@@ -84,15 +77,12 @@
 
   function toggleTheme() {
     const next = root.dataset.theme === "dark" ? "light" : "dark";
-    chosenTheme = true;
     setTheme(next);
     try { localStorage.setItem(themeKey, next); } catch { /* lasts for this tab */ }
   }
 
-  setTheme(root.dataset.theme || systemTheme());
-  system.addEventListener("change", () => {
-    if (!chosenTheme && !savedTheme()) setTheme(systemTheme());
-  });
+  // The essay is designed on paper; dark is there for readers who ask for it.
+  setTheme(root.dataset.theme || "light");
   theme.addEventListener("click", toggleTheme);
 
   function dialog(title, body) {

@@ -998,6 +998,11 @@ function answerLabel(id) {
   return questions[id].options[answers[id]] || "Not answered";
 }
 
+// With shared totals on, a second choice would be counted twice.
+function canChange(id) {
+  return Boolean(answers[id]) && !totalsEndpoint;
+}
+
 function renderFirstQuestion(id) {
   const { prompt, options } = questions[id];
   return `
@@ -1005,18 +1010,17 @@ function renderFirstQuestion(id) {
       <form data-answer-form ${answers[id] ? "hidden" : ""}>
         <fieldset>
           <legend>${escapeHtml(prompt)}</legend>
-          <p class="first-pictures-note">Optional. Choose your first impression, or keep reading.</p>
-          ${totalsEndpoint && Object.hasOwn(builtInQuestions, id) ? '<p class="first-pictures-note">Anonymous totals are on. Saving sends only this choice to the configured totals server.</p>' : ""}
-          ${Object.entries(options).map(([optionId, label]) => `
-            <label class="first-picture-option">
-              <input type="radio" name="option" value="${escapeHtml(optionId)}" required>
-              <span>${escapeHtml(label)}</span>
-            </label>
-          `).join("")}
-          <button type="submit" class="share-button">Save my answer</button>
+          ${totalsEndpoint && Object.hasOwn(builtInQuestions, id) ? '<p class="first-pictures-note">Anonymous totals are on. Tapping an answer sends only that choice to the configured totals server.</p>' : ""}
+          <div class="first-picture-options">
+            ${Object.entries(options).map(([optionId, label]) =>
+              `<button type="submit" class="first-picture-option" name="option" value="${escapeHtml(optionId)}">${escapeHtml(label)}</button>`).join("")}
+          </div>
         </fieldset>
       </form>
-      <p data-own-answer role="status" tabindex="-1">${answers[id] ? `Your answer: ${escapeHtml(answerLabel(id))}` : ""}</p>
+      <div class="own-answer">
+        <p data-own-answer role="status" tabindex="-1">${answers[id] ? `Your answer: ${escapeHtml(answerLabel(id))}` : ""}</p>
+        <button type="button" class="text-button" data-action="change-answer" ${canChange(id) ? "" : "hidden"}>Change</button>
+      </div>
       <div data-answer-totals aria-live="polite"></div>
     </section>
   `;
@@ -1035,7 +1039,7 @@ function renderFirstPictures() {
           <div class="${answers[id] ? "is-answered" : ""}"><dt><a href="#${escapeHtml(id)}" data-action="go-to" data-target="${escapeHtml(id)}">${escapeHtml(title)}</a></dt><dd data-summary-answer="${escapeHtml(id)}">${escapeHtml(answerLabel(id))}</dd></div>
         `).join("")}
       </dl>
-      <div class="share-row">
+      <div class="share-row" data-answer-actions ${Object.keys(answers).length ? "" : "hidden"}>
         <button class="share-button" type="button" data-action="copy-summary">Copy summary</button>
         ${navigator.share ? '<button class="share-button" type="button" data-action="share-summary">Share summary</button>' : ""}
         <button class="share-button" type="button" data-action="export-answers">Export my answers (JSON)</button>
@@ -1055,13 +1059,14 @@ function refreshAnswer(id, warning = "") {
   const section = app.querySelector(`[data-first-question="${id}"]`);
   const form = section.querySelector("form");
   form.hidden = Boolean(answers[id]);
-  if (!answers[id]) form.reset();
+  section.querySelector('[data-action="change-answer"]').hidden = !canChange(id);
   const ownAnswer = section.querySelector("[data-own-answer]");
   ownAnswer.textContent = answers[id] ? `Your answer: ${answerLabel(id)}${warning}` : "";
   const summary = app.querySelector(`[data-summary-answer="${id}"]`);
   summary.textContent = answerLabel(id);
   summary.parentElement.classList.toggle("is-answered", Boolean(answers[id]));
   app.querySelector("[data-answered-count]").textContent = answeredCount();
+  app.querySelector("[data-answer-actions]").hidden = !Object.keys(answers).length;
   if (id === "wwii-memory") {
     const own = app.querySelector("[data-poll-own]");
     if (own) own.innerHTML = pollOwnAnswer(id);
@@ -1133,6 +1138,7 @@ function clearAnswers() {
   app.querySelectorAll("[data-answer-totals]").forEach((target) => { target.textContent = ""; });
   summaryStatus(saved ? "Answers cleared on this device." : "Answers cleared in this tab. Saved answers could not be removed.");
   setUndo(previous);
+  app.querySelector('[data-action="undo-clear"]').focus();
 }
 
 function renderModule(module, index) {
@@ -1607,6 +1613,14 @@ app.addEventListener("click", (event) => {
   if (action === "export-progress") exportProgress();
   if (action === "copy-summary") copySummary();
   if (action === "clear-answers") clearAnswers();
+  if (action === "change-answer") {
+    const id = actionTarget.closest("[data-first-question]").dataset.firstQuestion;
+    const previous = answers[id];
+    delete answers[id];
+    saveAnswers();
+    refreshAnswer(id);
+    app.querySelector(`[data-first-question="${id}"] [value="${previous}"]`).focus({ preventScroll: true });
+  }
   if (action === "retry-totals") {
     const section = actionTarget.closest("[data-first-question]");
     if (actionTarget === document.activeElement) section.querySelector("[data-own-answer]").focus({ preventScroll: true });
@@ -1627,7 +1641,7 @@ app.addEventListener("submit", (event) => {
   if (!form) return;
   event.preventDefault();
   const id = form.closest("[data-first-question]").dataset.firstQuestion;
-  const option = new FormData(form).get("option");
+  const option = event.submitter?.value;
   if (answers[id] || !isActiveAnswer(id, option)) return;
   answers[id] = option;
   const saved = saveAnswers();

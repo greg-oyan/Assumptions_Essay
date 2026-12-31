@@ -227,12 +227,10 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       });
     }
 
-    test("theme follows the system until chosen, then persists on both pages", async ({ page }) => {
+    test("stays on paper until dark is chosen, then persists on both pages", async ({ page }) => {
       const root = page.locator("html");
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
       await page.goto("/#caves");
-      await expect(root).toHaveAttribute("data-theme", "dark");
-      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await expect(root).toHaveAttribute("data-theme", "light");
       const toggle = page.getByRole("button", { name: "Dark theme" });
       await toggle.press("Enter");
@@ -244,7 +242,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
-    test("both pages start in system dark mode even when storage cannot be read", async ({ page }) => {
+    test("both pages start on paper even when storage cannot be read", async ({ page }) => {
       await page.emulateMedia({ colorScheme: "dark" });
       await page.addInitScript(() => {
         Storage.prototype.getItem = () => { throw new DOMException("Storage is blocked", "SecurityError"); };
@@ -252,11 +250,11 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.route("**/ux.js", (route) => route.fulfill({ contentType: "application/javascript", body: "" }));
       for (const path of ["/", "/teachers.html"]) {
         await page.goto(path);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
       }
     });
 
-    test("the Teacher’s Guide supports system and saved themes, shortcuts, and section search", async ({ page }) => {
+    test("the Teacher’s Guide supports light and dark themes, shortcuts, and section search", async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light" });
       await page.goto("/teachers.html");
       const theme = page.getByRole("button", { name: "Dark theme" });
@@ -266,7 +264,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       expect(size.height).toBeGreaterThanOrEqual(44);
       expect(await seriousViolations(page)).toEqual([]);
 
-      await page.emulateMedia({ colorScheme: "dark" });
+      await theme.click();
       await expect(theme).toHaveAttribute("aria-pressed", "true");
       expect(await seriousViolations(page)).toEqual([]);
       await page.keyboard.press("?");
@@ -321,12 +319,25 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       await expect(panel).toBeHidden();
 
       const question = page.locator('[data-first-question="wwii-memory"]');
-      await question.getByRole("radio", { name: "Soviet Union" }).press("Space");
-      await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+      await question.getByRole("button", { name: "Soviet Union" }).press("Enter");
       await expect(panel).toBeVisible();
       await expect(panel).toContainText("Your first picture: Soviet Union");
       await page.reload();
       await expect(panel).toBeVisible();
+    });
+
+    test("an answer takes one tap and can be changed", async ({ page }) => {
+      await page.goto("/#caves");
+      const question = page.locator('[data-first-question="caves"]');
+      await expect(page.locator("#caves .hero-figure img").first()).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Copy summary" })).toBeHidden();
+      await question.getByRole("button", { name: "Hunters" }).click();
+      await expect(question.getByRole("status")).toHaveText("Your answer: Hunters");
+      await expect(page.getByRole("button", { name: "Copy summary" })).toBeVisible();
+      await question.getByRole("button", { name: "Change" }).click();
+      await question.getByRole("button", { name: "Families" }).click();
+      await page.reload();
+      await expect(question.getByRole("status")).toHaveText("Your answer: Families");
     });
 
     test("the poll disclosure names both views even after reopening the table", async ({ page }) => {
@@ -348,8 +359,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       });
       await page.goto("/#caves");
       const question = page.locator('[data-first-question="caves"]');
-      await question.getByRole("radio", { name: "Hunters" }).press("Space");
-      await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+      await question.getByRole("button", { name: "Hunters" }).press("Enter");
       await page.goto("/#final");
       const summary = page.getByRole("region", { name: "Your Five First Pictures" });
       await expect(summary).toContainText("1 of 5 answered");
@@ -390,8 +400,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       } }));
       await page.goto("/?totalsEndpoint=/api/totals#caves");
       const question = page.locator('[data-first-question="caves"]');
-      await question.getByRole("radio", { name: "Hunters" }).press("Space");
-      await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+      await question.getByRole("button", { name: "Hunters" }).press("Enter");
       const bars = question.locator(".totals-bar");
       await expect(bars).toHaveCount(4);
       const widths = await bars.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
@@ -412,8 +421,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       const retry = question.getByRole("button", { name: "Retry" });
       const own = question.getByRole("status");
       await expect(retry).toBeHidden();
-      await question.getByRole("radio", { name: "Hunters" }).press("Space");
-      await question.getByRole("button", { name: "Save my answer" }).press("Enter");
+      await question.getByRole("button", { name: "Hunters" }).press("Enter");
       await expect(question.getByText("Anonymous totals are unavailable. Your answer is still here.")).toBeVisible();
       await expect(retry).toBeVisible();
       const size = await retry.boundingBox();
